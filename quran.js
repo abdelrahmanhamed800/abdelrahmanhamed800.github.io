@@ -3,10 +3,19 @@
     'use strict';
 
     var BASE = 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/';
+    // The five surahs mp3quran never published for him. Same recordings, from the
+    // complete 114-surah collection (islamsobhiquran) mirrored on archive.org.
+    var ALT = {
+        37: 'https://archive.org/download/islamsobhiquran/037.mp3',
+        39: 'https://archive.org/download/islamsobhiquran/039.mp3',
+        40: 'https://archive.org/download/islamsobhiquran/040.mp3',
+        45: 'https://archive.org/download/islamsobhiquran/045.mp3',
+        65: 'https://archive.org/download/islamsobhiquran/065.mp3'
+    };
     var STORE = 'quran.state';
     var CTA_HIDDEN = 'quran.cta.hidden';
     var DEFAULT_SURAH = 55;
-    var MISSING = { 37: 1, 39: 1, 40: 1, 45: 1, 65: 1 };
+    var MISSING = {};
 
     var ALL = [
   [1, "الفاتحة"],
@@ -131,7 +140,7 @@
             pillLabel: 'تشغيل أو إخفاء تلاوة القرآن',
             pick: 'اختر سورة',
             search: 'ابحث باسم السورة أو رقمها',
-            note: 'السور دي مش متاحة بصوت إسلام صبحي: الصافات، الزمر، غافر، الجاثية، الطلاق.',
+            note: '',
             off: 'مش متاحة بصوته',
             now: function (name) { return 'سورة ' + name + ' · إسلام صبحي'; },
             cta: 'شغّل التلاوة',
@@ -144,7 +153,7 @@
             pillLabel: 'Play or hide the Quran recitation',
             pick: 'Choose a surah',
             search: 'Search by name or number',
-            note: 'Not recorded in his voice: As-Saffat, Az-Zumar, Ghafir, Al-Jathiya, At-Talaq.',
+            note: '',
             off: 'not in his voice',
             now: function (name) { return 'Surat ' + name + ' · Islam Sobhi'; },
             cta: 'Play the recitation',
@@ -158,7 +167,7 @@
     function lang() { return doc.lang === 'en' ? 'en' : 'ar'; }
     function copy() { return COPY[lang()]; }
     function pad(n) { return String(n).length === 1 ? '00' + n : (String(n).length === 2 ? '0' + n : String(n)); }
-    function srcFor(n) { return BASE + pad(n) + '.mp3'; }
+    function srcFor(n) { return ALT[n] || (BASE + pad(n) + '.mp3'); }
     function nameOf(n) {
         for (var i = 0; i < ALL.length; i++) { if (ALL[i][0] === n) return ALL[i][1]; }
         return '';
