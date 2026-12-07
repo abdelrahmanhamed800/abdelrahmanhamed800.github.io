@@ -10,8 +10,10 @@ In CI:         .github/workflows/refresh-drive.yml runs it on a schedule.
 Safety: if any folder cannot be read (un-shared, renamed, Google markup change),
 the script exits non-zero and leaves drive.html untouched.
 """
+import base64
 import html
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -168,7 +170,28 @@ def build(trees, now):
     return page
 
 
+
+def ensure_icons():
+    """Write the home-screen icons if they are missing. They live in tools/app_icons.py as base64."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        root = os.path.dirname(here)
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import app_icons
+        for name, blob in app_icons.ICONS.items():
+            path = os.path.join(root, name)
+            if os.path.exists(path):
+                continue
+            with open(path, "wb") as fh:
+                fh.write(base64.b64decode(blob))
+            print("wrote %s" % name)
+    except Exception as e:
+        print("icons skipped: %s" % e, file=sys.stderr)
+
+
 def main():
+    ensure_icons()
     trees = []
     for fid, is_main in FOLDERS:
         try:
@@ -214,6 +237,13 @@ TEMPLATE = r"""<!doctype html>
 <meta property="og:description" content="كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#fdfcfb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="عبدالرحمن حامد">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -676,6 +706,7 @@ function presenceSid(){
 })();
 </script>
 <script src="quran.js?v=7" defer></script>
+<script src="pwa.js" defer></script>
 </body>
 </html>"""
 
