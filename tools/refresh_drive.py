@@ -607,18 +607,22 @@ function presenceSid(){
   });
 })();
 
-/* every load asks the Worker again, so revoking an approval locks the page on the next visit */
+/* every load asks the Worker again, so revoking an approval locks the page on the next visit.
+   the load check only reads the status: it never queues a new request, and it says nothing about
+   approval before the visitor acts; the waiting message comes after they press the button */
 (function(){
   var n=(visitorName||'').trim().slice(0,40);
   if(!n||!window.fetch)return;
   if(gateName)gateName.value=n;
-  sendName(n,function(ok){
-    if(ok){enterPage(n);return;}
-    root.className=root.className+' gated';
-    try{sessionStorage.removeItem('vok');}catch(e){}
-    if(gateName)gateName.value=n;
-    showReturnWait();
-  });
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/check?name='+encodeURIComponent(n),{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&d.status==='approved'){enterPage(n);return;}
+      root.className=root.className+' gated';
+      try{sessionStorage.removeItem('vok');}catch(e){}
+      if(gateName)gateName.value=n;
+    })
+    .catch(function(){});
 })();
 })();
 </script>
