@@ -1,6 +1,6 @@
 name: Refresh course files
 
-# Re-reads the public Google Drive folders and rebuilds drive.html.
+# Re-reads the public Google Drive folders and rebuilds drive.html (and stats.html).
 # No Google API key, no login: it reads the same public listing a signed-out
 # visitor sees, then commits the page if anything changed.
 
@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drive.html
+          git add drive.html stats.html
           if git diff --cached --quiet; then
             echo "Nothing changed since the last refresh."
           else
