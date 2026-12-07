@@ -17,7 +17,7 @@
     function copy() {
         return lang() === 'en'
             ? {
-                btn: 'Install the site on your phone',
+                btn: 'Install the site',
                 ios: 'In Safari: tap Share, then Add to Home Screen.',
                 other: 'Browser menu: Install app or Add to Home Screen.'
             }
