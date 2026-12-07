@@ -450,6 +450,36 @@ var gate=document.getElementById('gate'),gateForm=document.getElementById('gate-
     pagePortrait=document.querySelector('main .portrait'),hello=document.getElementById('hello'),
     gateErr=document.getElementById('gate-err');
 if(gatePortrait&&pagePortrait)gatePortrait.src=pagePortrait.src;
+/* name check, mirrored in the presence Worker so it cannot be skipped by posting to the endpoint */
+var NAME_ALLOWED=/^[A-Za-z\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF '’\-]+$/;
+var NAME_BLOCK=['asdf','asdfg','asdfgh','qwer','qwerty','qazwsx','zxcv','zxcvb','zxcvbn','zxcvbnm','test','testing','tester','guest','user','admin','tete','titi','تيتي','تيتيتي','تجربة','تجريبي','تيست','اختبار'];
+function validName(raw){
+  var n=(raw||'').replace(/^\s+|\s+$/g,'');
+  if(!n||n.length>40)return false;
+  if(!NAME_ALLOWED.test(n))return false;
+  var letters=n.toLowerCase().replace(/[^a-z\u0621-\u06FF]/g,'');
+  if(letters.length<3)return false;
+  var seen={},distinct=0,i,k,j;
+  for(i=0;i<letters.length;i++){if(!seen[letters.charAt(i)]){seen[letters.charAt(i)]=1;distinct++;}}
+  if(distinct<3)return false;
+  if(NAME_BLOCK.indexOf(letters)>-1||NAME_BLOCK.indexOf(n.toLowerCase())>-1)return false;
+  for(k=1;k<=4;k++){
+    if(letters.length>=k*2&&letters.length%k===0){
+      var block=letters.slice(0,k),rep='';
+      for(j=0;j<letters.length/k;j++)rep+=block;
+      if(rep===letters)return false;
+    }
+  }
+  return true;
+}
+
+function gateError(ar,en){
+  if(!gateErr)return;
+  gateErr.setAttribute('data-ar',ar);
+  gateErr.setAttribute('data-en',en);
+  gateErr.textContent=root.lang==='en'?en:ar;
+  gateErr.hidden=false;
+}
 function greetNow(){
   if(!hello)return;
   var name=(visitorName||'').trim().slice(0,40);
@@ -463,9 +493,15 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
   setTimeout(function(){if(gateName)gateName.focus();},80);
   gateForm.addEventListener('submit',function(ev){
     ev.preventDefault();
-    var n=gateName?gateName.value.trim().slice(0,40):'';
+    var raw=gateName?gateName.value:'';
+    var n=raw.replace(/^\s+|\s+$/g,'');
     if(!n){
-      if(gateErr){gateErr.hidden=false;}
+      gateError('اكتب اسمك الأول عشان تكمل.','Please type your name to continue.');
+      if(gateName){gateName.value='';gateName.setAttribute('aria-invalid','true');gateName.focus();}
+      return;
+    }
+    if(!validName(n)){
+      gateError('اكتب اسمك الحقيقي عشان تكمل.','Please type your real name to continue.');
       if(gateName){gateName.setAttribute('aria-invalid','true');gateName.focus();}
       return;
     }
