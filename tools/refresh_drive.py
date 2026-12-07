@@ -324,6 +324,9 @@ html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
 .saved-note{margin:6px 0 0;font-size:11px;color:var(--ink-soft);opacity:.85}
 .gate-wait{margin:0;font-size:12px;line-height:1.6;color:var(--ink-soft)}
+.gate-sent{margin:4px 0 0;padding:14px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--accent-soft);text-align:center}
+.gate-sent-main{margin:0;font-size:14px;font-weight:600;line-height:1.7;color:var(--ink)}
+.gate-sent-sub{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--ink-2)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -355,8 +358,12 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <input class="gate-input" id="gate-name" type="text" name="visitor" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" aria-describedby="gate-err" placeholder="اسمك" data-ar-placeholder="اسمك" data-en-placeholder="Your name">
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
+    <div class="gate-sent" id="gate-sent" hidden role="status">
+      <p class="gate-sent-main">تم إرسال اسمك لصاحب الصفحة، وهو هيوافق عليه.</p>
+      <p class="gate-sent-sub">مش هتقدر تدخل غير لما يوافق. ارجع افتح الصفحة تاني بعد شوية.</p>
+    </div>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
-    <p class="gate-wait" id="gate-wait" hidden>طلبك اتبعت، مستني موافقة صاحب الصفحة.</p>
+    <p class="gate-wait" id="gate-wait" hidden>اسمك مستني موافقة صاحب الصفحة. مش هتقدر تدخل غير لما يوافق.</p>
   </div>
 </div>
 <header class="bar">
@@ -490,15 +497,29 @@ function gateError(ar,en){
 }
 
 function showWait(){
-  var w=document.getElementById('gate-wait');
+  var box=document.getElementById('gate-sent'),form=document.getElementById('gate-form'),
+      sub=document.querySelector('.gate-sub'),w=document.getElementById('gate-wait');
   if(gateErr)gateErr.hidden=true;
+  if(w)w.hidden=true;
+  if(sub)sub.style.display='none';
+  if(form)form.style.display='none';
+  if(box)box.hidden=false;
+}
+function showReturnWait(){
+  var w=document.getElementById('gate-wait'),sub=document.querySelector('.gate-sub'),
+      form=document.getElementById('gate-form'),box=document.getElementById('gate-sent');
+  if(gateErr)gateErr.hidden=true;
+  if(box)box.hidden=true;
+  if(sub)sub.style.display='none';
+  if(form)form.style.display='';
   if(w)w.hidden=false;
 }
 function enterPage(n){
   visitorName=n;
   try{localStorage.setItem('visitor',n);sessionStorage.setItem('vok','1');}catch(e){}
-  var w=document.getElementById('gate-wait');
+  var w=document.getElementById('gate-wait'),box=document.getElementById('gate-sent');
   if(w)w.hidden=true;
+  if(box)box.hidden=true;
   root.className=root.className.replace(/\s*gated/g,'');
   greetNow();
 }
@@ -590,12 +611,13 @@ function presenceSid(){
 (function(){
   var n=(visitorName||'').trim().slice(0,40);
   if(!n||!window.fetch)return;
+  if(gateName)gateName.value=n;
   sendName(n,function(ok){
     if(ok){enterPage(n);return;}
     root.className=root.className+' gated';
     try{sessionStorage.removeItem('vok');}catch(e){}
     if(gateName)gateName.value=n;
-    showWait();
+    showReturnWait();
   });
 })();
 })();
