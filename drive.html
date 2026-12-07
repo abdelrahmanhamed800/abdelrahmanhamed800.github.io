@@ -9,7 +9,7 @@
 <meta property="og:description" content="كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#fdfcfb">
-<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -117,6 +117,7 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
 .saved-note{margin:6px 0 0;font-size:11px;color:var(--ink-soft);opacity:.85}
+.gate-wait{margin:0;font-size:12px;line-height:1.6;color:var(--ink-soft)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -149,6 +150,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
+    <p class="gate-wait" id="gate-wait" hidden>طلبك اتبعت، مستني موافقة صاحب الصفحة.</p>
   </div>
 </div>
 <header class="bar">
@@ -305,15 +307,18 @@ if(gatePortrait&&pagePortrait)gatePortrait.src=pagePortrait.src;
 /* name check, mirrored in the presence Worker so it cannot be skipped by posting to the endpoint */
 var NAME_ALLOWED=/^[A-Za-z\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF '’\-]+$/;
 var NAME_BLOCK=['asdf','asdfg','asdfgh','qwer','qwerty','qazwsx','zxcv','zxcvb','zxcvbn','zxcvbnm','test','testing','tester','guest','user','admin','tete','titi','تيتي','تيتيتي','تجربة','تجريبي','تيست','اختبار'];
+function lettersOf(v){return (v||'').toLowerCase().replace(/[^a-z\u0621-\u06FF]/g,'');}
 function validName(raw){
   var n=(raw||'').replace(/^\s+|\s+$/g,'');
   if(!n||n.length>40)return false;
   if(!NAME_ALLOWED.test(n))return false;
-  var letters=n.toLowerCase().replace(/[^a-z\u0621-\u06FF]/g,'');
-  if(letters.length<3)return false;
-  var seen={},distinct=0,i,k,j;
+  var words=n.split(/\s+/),i,k,j,nonEmpty=0;
+  for(i=0;i<words.length;i++){if(words[i]){nonEmpty++;if(lettersOf(words[i]).length<3)return false;}}
+  if(nonEmpty<2)return false;
+  var letters=lettersOf(n);
+  var seen={},distinct=0;
   for(i=0;i<letters.length;i++){if(!seen[letters.charAt(i)]){seen[letters.charAt(i)]=1;distinct++;}}
-  if(distinct<3)return false;
+  if(distinct<4)return false;
   if(NAME_BLOCK.indexOf(letters)>-1||NAME_BLOCK.indexOf(n.toLowerCase())>-1)return false;
   for(k=1;k<=4;k++){
     if(letters.length>=k*2&&letters.length%k===0){
@@ -324,13 +329,34 @@ function validName(raw){
   }
   return true;
 }
-
 function gateError(ar,en){
   if(!gateErr)return;
   gateErr.setAttribute('data-ar',ar);
   gateErr.setAttribute('data-en',en);
   gateErr.textContent=root.lang==='en'?en:ar;
   gateErr.hidden=false;
+}
+
+function showWait(){
+  var w=document.getElementById('gate-wait');
+  if(gateErr)gateErr.hidden=true;
+  if(w)w.hidden=false;
+}
+function enterPage(n){
+  visitorName=n;
+  try{localStorage.setItem('visitor',n);sessionStorage.setItem('vok','1');}catch(e){}
+  var w=document.getElementById('gate-wait');
+  if(w)w.hidden=true;
+  root.className=root.className.replace(/\s*gated/g,'');
+  greetNow();
+}
+function sendName(n,cb){
+  var psid=presenceSid();
+  if(!window.fetch||!psid){cb(false);return;}
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){cb(!!(d&&d.status==='approved'));})
+    .catch(function(){cb(false);});
 }
 function greetNow(){
   if(!hello)return;
@@ -353,19 +379,13 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
       return;
     }
     if(!validName(n)){
-      gateError('اكتب اسمك الحقيقي عشان تكمل.','Please type your real name to continue.');
+      gateError('اكتب اسمك الأول والتاني عشان تكمل.','Please type your first and last name to continue.');
       if(gateName){gateName.setAttribute('aria-invalid','true');gateName.focus();}
       return;
     }
-    visitorName=n;
-    try{localStorage.setItem('visitor',n);}catch(e){}
-    /* tell the presence Worker the name, with the random tab id and nothing else */
-    try{
-      var psid=presenceSid();
-      if(window.fetch&&psid)fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
-    }catch(e){}
-    root.className=root.className.replace(/\s*gated/g,'');
-    greetNow();
+    sendName(n,function(ok){
+      if(ok){enterPage(n);}else{showWait();}
+    });
   });
   if(gateName)gateName.addEventListener('input',function(){
     if(gateErr)gateErr.hidden=true;
@@ -414,13 +434,17 @@ function presenceSid(){
   });
 })();
 
-/* a browser that already has a name refreshes its last-seen record once per load */
+/* every load asks the Worker again, so revoking an approval locks the page on the next visit */
 (function(){
   var n=(visitorName||'').trim().slice(0,40);
   if(!n||!window.fetch)return;
-  var psid=presenceSid();
-  if(!psid)return;
-  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
+  sendName(n,function(ok){
+    if(ok){enterPage(n);return;}
+    root.className=root.className+' gated';
+    try{sessionStorage.removeItem('vok');}catch(e){}
+    if(gateName)gateName.value=n;
+    showWait();
+  });
 })();
 })();
 </script>
