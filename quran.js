@@ -146,7 +146,9 @@
             cta: 'شغّل التلاوة',
             ctaTitle: 'القرآن الكريم بصوت إسلام صبحي',
             ctaSub: 'دوسة واحدة ويشتغل',
-            close: 'إغلاق'
+            close: 'إغلاق',
+            load: 'بيتم التحميل…',
+            loadErr: 'مش قادر يحمّل السورة، جرّب تاني.'
         },
         en: {
             pill: 'Quran',
@@ -159,7 +161,9 @@
             cta: 'Play the recitation',
             ctaTitle: 'The Quran, recited by Islam Sobhi',
             ctaSub: 'One tap and it starts',
-            close: 'Close'
+            close: 'Close',
+            load: 'Loading…',
+            loadErr: 'Could not load the surah, try again.'
         }
     };
 
@@ -208,7 +212,8 @@
         '<p class="quran-label">' + SPEAKER + '<span id="quran-now"></span></p>' +
         '<button type="button" class="quran-pick" id="quran-pick" aria-expanded="false" aria-controls="quran-list"></button>' +
         '</div>' +
-        '<audio id="quran-audio" controls preload="none"></audio>' +
+        '<audio id="quran-audio" controls preload="auto"></audio>' +
+        '<div class="quran-loading" id="quran-loading" hidden><span class="quran-spin" aria-hidden="true"></span><span id="quran-loading-text"></span></div>' +
         '<div class="quran-list" id="quran-list" hidden>' +
         '<input type="search" id="quran-search" class="quran-search" autocomplete="off" spellcheck="false">' +
         '<ul class="quran-surahs" id="quran-surahs"></ul>' +
@@ -216,6 +221,14 @@
         '</div>' +
         '</div>';
     header.parentNode.insertBefore(panel, header.nextSibling);
+
+    var style = document.createElement('style');
+    style.id = 'quran-style';
+    style.textContent = '.quran-loading{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;font-size:13px;line-height:1.4;opacity:.8}' +
+        '.quran-loading[hidden]{display:none}' +
+        '.quran-spin{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:quran-spin .8s linear infinite}' +
+        '@keyframes quran-spin{to{transform:rotate(360deg)}}';
+    document.head.appendChild(style);
 
     var cta = document.createElement('div');
     cta.className = 'quran-cta';
@@ -237,6 +250,14 @@
     var ctaBtn = document.getElementById('quran-cta-btn');
     var ctaX = document.getElementById('quran-cta-x');
     var restored = false;
+    var loadingEl = document.getElementById('quran-loading');
+    var loadingText = document.getElementById('quran-loading-text');
+
+    function showLoading(msg) {
+        loadingText.textContent = msg || copy().load;
+        loadingEl.hidden = false;
+    }
+    function hideLoading() { loadingEl.hidden = true; }
 
     function save() {
         try {
@@ -267,6 +288,7 @@
         searchBox.setAttribute('placeholder', c.search);
         searchBox.setAttribute('aria-label', c.search);
         noteEl.textContent = c.note;
+        if (!loadingEl.hidden) loadingText.textContent = c.load;
         document.getElementById('quran-cta-title').textContent = c.ctaTitle;
         document.getElementById('quran-cta-sub').textContent = c.ctaSub;
         ctaBtn.textContent = c.cta;
@@ -322,11 +344,13 @@
         state.n = n;
         state.t = keepTime ? state.t : 0;
         audio.src = srcFor(n);
+        if (!keepTime) { try { audio.currentTime = 0; } catch (e) {} }
         nowLabel.textContent = copy().now(nameOf(n));
         markCurrent();
     }
 
     function choose(n) {
+        showLoading();
         setSurah(n, false);
         listBox.hidden = true;
         pickBtn.setAttribute('aria-expanded', 'false');
@@ -398,6 +422,12 @@
     });
 
     audio.addEventListener('play', function () { hideCta(); save(); });
+    audio.addEventListener('loadstart', function () { showLoading(); });
+    audio.addEventListener('waiting', function () { showLoading(); });
+    audio.addEventListener('stalled', function () { showLoading(); });
+    audio.addEventListener('canplay', function () { hideLoading(); });
+    audio.addEventListener('playing', function () { hideLoading(); });
+    audio.addEventListener('error', function () { showLoading(copy().loadErr); });
     audio.addEventListener('pause', save);
     audio.addEventListener('ended', function () {
         for (var i = 0; i < ALL.length; i++) {
