@@ -404,6 +404,8 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
       if(gateName){gateName.setAttribute('aria-invalid','true');gateName.focus();}
       return;
     }
+    /* remember the name on this device either way; the server still decides on every load */
+    try{localStorage.setItem('visitor',n);}catch(e){}
     sendName(n,function(ok){
       if(ok){enterPage(n);}else{showWait();}
     });
