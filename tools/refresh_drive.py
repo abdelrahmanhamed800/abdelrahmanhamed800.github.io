@@ -188,11 +188,15 @@ def main():
     page = build(trees, now)
     with open("drive.html", "w", encoding="utf-8") as fh:
         fh.write(page)
-    stats_page = build_stats(trees, now)
+    admin_page = build_admin(trees, now)
+    with open("admin.html", "w", encoding="utf-8") as fh:
+        fh.write(admin_page)
+    stats_page = REDIRECT_PAGE
     with open("stats.html", "w", encoding="utf-8") as fh:
         fh.write(stats_page)
     print("wrote drive.html (%d bytes, %d files)" % (len(page.encode()), sum(count_files(t[0]) for t in trees)))
-    print("wrote stats.html (%d bytes)" % len(stats_page.encode()))
+    print("wrote admin.html (%d bytes)" % len(admin_page.encode()))
+    print("wrote stats.html (%d bytes, redirect only)" % len(stats_page.encode()))
     return 0
 
 
@@ -211,7 +215,7 @@ TEMPLATE = r"""<!doctype html>
 <meta property="og:description" content="كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#fdfcfb">
-<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -319,6 +323,7 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
 .saved-note{margin:6px 0 0;font-size:11px;color:var(--ink-soft);opacity:.85}
+.gate-wait{margin:0;font-size:12px;line-height:1.6;color:var(--ink-soft)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -351,6 +356,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
+    <p class="gate-wait" id="gate-wait" hidden>طلبك اتبعت، مستني موافقة صاحب الصفحة.</p>
   </div>
 </div>
 <header class="bar">
@@ -453,15 +459,18 @@ if(gatePortrait&&pagePortrait)gatePortrait.src=pagePortrait.src;
 /* name check, mirrored in the presence Worker so it cannot be skipped by posting to the endpoint */
 var NAME_ALLOWED=/^[A-Za-z\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF '’\-]+$/;
 var NAME_BLOCK=['asdf','asdfg','asdfgh','qwer','qwerty','qazwsx','zxcv','zxcvb','zxcvbn','zxcvbnm','test','testing','tester','guest','user','admin','tete','titi','تيتي','تيتيتي','تجربة','تجريبي','تيست','اختبار'];
+function lettersOf(v){return (v||'').toLowerCase().replace(/[^a-z\u0621-\u06FF]/g,'');}
 function validName(raw){
   var n=(raw||'').replace(/^\s+|\s+$/g,'');
   if(!n||n.length>40)return false;
   if(!NAME_ALLOWED.test(n))return false;
-  var letters=n.toLowerCase().replace(/[^a-z\u0621-\u06FF]/g,'');
-  if(letters.length<3)return false;
-  var seen={},distinct=0,i,k,j;
+  var words=n.split(/\s+/),i,k,j,nonEmpty=0;
+  for(i=0;i<words.length;i++){if(words[i]){nonEmpty++;if(lettersOf(words[i]).length<3)return false;}}
+  if(nonEmpty<2)return false;
+  var letters=lettersOf(n);
+  var seen={},distinct=0;
   for(i=0;i<letters.length;i++){if(!seen[letters.charAt(i)]){seen[letters.charAt(i)]=1;distinct++;}}
-  if(distinct<3)return false;
+  if(distinct<4)return false;
   if(NAME_BLOCK.indexOf(letters)>-1||NAME_BLOCK.indexOf(n.toLowerCase())>-1)return false;
   for(k=1;k<=4;k++){
     if(letters.length>=k*2&&letters.length%k===0){
@@ -472,13 +481,34 @@ function validName(raw){
   }
   return true;
 }
-
 function gateError(ar,en){
   if(!gateErr)return;
   gateErr.setAttribute('data-ar',ar);
   gateErr.setAttribute('data-en',en);
   gateErr.textContent=root.lang==='en'?en:ar;
   gateErr.hidden=false;
+}
+
+function showWait(){
+  var w=document.getElementById('gate-wait');
+  if(gateErr)gateErr.hidden=true;
+  if(w)w.hidden=false;
+}
+function enterPage(n){
+  visitorName=n;
+  try{localStorage.setItem('visitor',n);sessionStorage.setItem('vok','1');}catch(e){}
+  var w=document.getElementById('gate-wait');
+  if(w)w.hidden=true;
+  root.className=root.className.replace(/\s*gated/g,'');
+  greetNow();
+}
+function sendName(n,cb){
+  var psid=presenceSid();
+  if(!window.fetch||!psid){cb(false);return;}
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){cb(!!(d&&d.status==='approved'));})
+    .catch(function(){cb(false);});
 }
 function greetNow(){
   if(!hello)return;
@@ -501,19 +531,13 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
       return;
     }
     if(!validName(n)){
-      gateError('اكتب اسمك الحقيقي عشان تكمل.','Please type your real name to continue.');
+      gateError('اكتب اسمك الأول والتاني عشان تكمل.','Please type your first and last name to continue.');
       if(gateName){gateName.setAttribute('aria-invalid','true');gateName.focus();}
       return;
     }
-    visitorName=n;
-    try{localStorage.setItem('visitor',n);}catch(e){}
-    /* tell the presence Worker the name, with the random tab id and nothing else */
-    try{
-      var psid=presenceSid();
-      if(window.fetch&&psid)fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
-    }catch(e){}
-    root.className=root.className.replace(/\s*gated/g,'');
-    greetNow();
+    sendName(n,function(ok){
+      if(ok){enterPage(n);}else{showWait();}
+    });
   });
   if(gateName)gateName.addEventListener('input',function(){
     if(gateErr)gateErr.hidden=true;
@@ -562,13 +586,17 @@ function presenceSid(){
   });
 })();
 
-/* a browser that already has a name refreshes its last-seen record once per load */
+/* every load asks the Worker again, so revoking an approval locks the page on the next visit */
 (function(){
   var n=(visitorName||'').trim().slice(0,40);
   if(!n||!window.fetch)return;
-  var psid=presenceSid();
-  if(!psid)return;
-  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
+  sendName(n,function(ok){
+    if(ok){enterPage(n);return;}
+    root.className=root.className+' gated';
+    try{sessionStorage.removeItem('vok');}catch(e){}
+    if(gateName)gateName.value=n;
+    showWait();
+  });
 })();
 })();
 </script>
@@ -576,13 +604,13 @@ function presenceSid(){
 </html>"""
 
 
-HEAD_SCRIPT = '<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";}catch(e){}</script>'
+HEAD_SCRIPT = '<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";}catch(e){}</script>'
 
 FONTS_LINK = '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">'
 
 TOKENS_LIGHT = ':root{--bg:#fdfcfb;--surface:#fff;--muted:#f6f2ef;--ink:#4d3533;--ink-2:rgba(77,53,51,.74);--ink-soft:#6d5f5d;--line:rgba(77,53,51,.13);--accent:#3f7a6b;--accent-soft:rgba(115,168,154,.16);--accent-strong:#2f6455;--shadow:0 1px 2px rgba(77,53,51,.06);--shadow-lift:0 2px 5px rgba(77,53,51,.07),0 9px 10px rgba(77,53,51,.05);--font-display:"Fraunces","Noto Kufi Arabic",Georgia,serif;--font-body:"Inter","IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}'
 
-HEAD_PLAIN = HEAD_SCRIPT.replace('var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";', '')
+HEAD_PLAIN = HEAD_SCRIPT.replace('var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";', '')
 
 TOKENS_DARK = 'html[data-theme="dark"]{--bg:#12100d;--surface:#17140f;--muted:#241e18;--ink:#f4ece2;--ink-2:rgba(244,236,226,.74);--ink-soft:#b4aca4;--line:rgba(244,236,226,.14);--accent:#8cc4b2;--accent-soft:rgba(140,196,178,.15);--accent-strong:#a9d8c9;--shadow:0 1px 2px rgba(0,0,0,.35);--shadow-lift:0 2px 8px rgba(0,0,0,.4);color-scheme:dark}'
 
@@ -624,6 +652,9 @@ h1{margin:0;font-family:var(--font-display);font-size:clamp(26px,6vw,34px);font-
 .names .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .names .when{color:var(--ink-soft);font-size:11.5px;white-space:nowrap;flex:none}
 .names li.empty{color:var(--ink-soft);font-weight:400}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.srkey{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.keyinput{flex:1 1 200px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 .wide{margin-top:14px}
 .wide p{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
 footer{max-width:820px;margin:22px auto 0;padding:16px 20px 40px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)}
@@ -669,10 +700,18 @@ footer p{margin:0}
 
   <section class="card wide">
     <span class="label" data-ar="الأسامي اللي دخلت" data-en="Names entered">الأسامي اللي دخلت</span>
-    <span class="num small na" id="names-total">…</span>
-    <span class="note" data-ar="عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول." data-en="Distinct names typed on the entry screen.">عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول.</span>
-    <ol class="names" id="names-list"></ol>
-    <p data-ar="شاشة الدخول بتقول للزائر إن الاسم بيتسجل. والاسم بيكتبه الزائر بنفسه ومفيش أي تحقق منه: أي حد يقدر يكتب أي حرف، والشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب." data-en="The entry screen tells each visitor the name is saved. The name is typed by the visitor and never checked: anyone can type anything, and one person can show up under a different name from another browser. What is stored is the name, when it was first and last seen, and a random tab id — no IP, no browser details, no location, and no link to any account.">شاشة الدخول بتقول للزائر إن الاسم بيتسجل. والاسم بيكتبه الزائر بنفسه ومفيش أي تحقق منه: أي حد يقدر يكتب أي حرف، والشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب.</p>
+    <form class="keyrow" id="names-form" autocomplete="off">
+      <label class="srkey" for="names-key" data-ar="المفتاح" data-en="Key">المفتاح</label>
+      <input class="keyinput" id="names-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="names-msg" placeholder="المفتاح" data-ar-placeholder="المفتاح" data-en-placeholder="Key">
+      <button class="pill" type="submit"><span data-ar="اعرض الأسامي" data-en="Show names">اعرض الأسامي</span></button>
+    </form>
+    <span class="note" id="names-msg" data-ar="الأسماء ومواعيدها مش بتظهر غير لما تكتب المفتاح بتاعك. الأرقام التانية فوق عامة ومفيهاش أسامي." data-en="The names and their times only appear after you enter your key. The other numbers above are public and carry no names.">الأسماء ومواعيدها مش بتظهر غير لما تكتب المفتاح بتاعك. الأرقام التانية فوق عامة ومفيهاش أسامي.</span>
+    <div id="names-view" hidden>
+      <span class="num small" id="names-total">…</span>
+      <span class="note" data-ar="عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول." data-en="Distinct names typed on the entry screen.">عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول.</span>
+      <ol class="names" id="names-list"></ol>
+      <p data-ar="الاسم بيكتبه الزائر بنفسه، والقواعد بترفض الأسماء القصيرة أو المكررة أو الكلام الفاضي، بس مفيش تحقق حقيقي إنه اسمه فعلاً. الشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب." data-en="Each name is typed by the visitor. The rules reject short, repeated or obvious mash, but nothing proves it is really their name, and one person can show up under a different name from another browser. What is stored is the name, when it was first and last seen, and a random tab id — no IP, no browser details, no location, and no link to any account.">الاسم بيكتبه الزائر بنفسه، والقواعد بترفض الأسماء القصيرة أو المكررة أو الكلام الفاضي، بس مفيش تحقق حقيقي إنه اسمه فعلاً. الشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب.</p>
+    </div>
   </section>
 
   <section class="card wide">
@@ -746,7 +785,16 @@ function liveFail(){
     liveNote.textContent=ar0?'مش قادر أقرا العداد دلوقتي.':'Could not read the live count right now.';
   }
 }
-var namesTotal=document.getElementById('names-total'),namesList=document.getElementById('names-list');
+var namesTotal=document.getElementById('names-total'),namesList=document.getElementById('names-list'),
+    namesForm=document.getElementById('names-form'),namesKey=document.getElementById('names-key'),
+    namesMsg=document.getElementById('names-msg'),namesView=document.getElementById('names-view');
+var NAMES_KEY='presence_key';
+function savedKey(){try{return localStorage.getItem(NAMES_KEY)||'';}catch(e){return '';}}
+function namesNote(ar,en){
+  if(!namesMsg)return;
+  namesMsg.setAttribute('data-ar',ar);namesMsg.setAttribute('data-en',en);
+  namesMsg.textContent=root.lang==='en'?en:ar;
+}
 function fmtWhen(ms){
   try{return new Date(ms).toLocaleString(root.lang==='en'?'en-GB':'ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
 }
@@ -774,6 +822,37 @@ function renderNames(d){
     namesList.appendChild(li);
   });
 }
+function loadNames(){
+  var k=savedKey();
+  if(!k||!window.fetch||!namesView)return;
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/list',{cache:'no-store',headers:{'x-remove-key':k}})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&d.names){
+        namesView.hidden=false;
+        namesNote('الأسماء ومواعيدها مش بتظهر غير لما تكتب المفتاح بتاعك. الأرقام التانية فوق عامة ومفيهاش أسامي.','The names and their times only appear after you enter your key. The other numbers above are public and carry no names.');
+        renderNames(d);
+      }else{
+        namesView.hidden=true;
+        namesNote('المفتاح مش مظبوط. جرب تاني.','That key is not right. Try again.');
+        try{localStorage.removeItem(NAMES_KEY);}catch(e){}
+      }
+    }).catch(function(){
+      namesView.hidden=true;
+      namesNote('مش قادر أجيب الأسامي دلوقتي.','Could not load the names right now.');
+    });
+}
+if(namesForm){
+  namesForm.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var k=namesKey?namesKey.value.trim():'';
+    if(!k)return;
+    try{localStorage.setItem(NAMES_KEY,k);}catch(e){}
+    if(namesKey)namesKey.value='';
+    loadNames();
+  });
+}
+loadNames();
 function readLive(){
   if(!live||!window.fetch)return;
   fetch('https://course-presence.abdelrahmanham88.workers.dev/list',{cache:'no-store'})
@@ -782,7 +861,6 @@ function readLive(){
       if(d&&typeof d.online==='number'&&isFinite(d.online)){
         live.textContent=d.online.toLocaleString('en-US');
         live.classList.remove('na');
-        renderNames(d);
       }else{liveFail();}
     }).catch(liveFail);
 }
@@ -802,6 +880,200 @@ if(out&&window.fetch){
 </script>
 </body>
 </html>"""
+
+
+ADMIN_TEMPLATE = r"""<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>إدارة الصفحة — عبدالرحمن حامد</title>
+<meta name="theme-color" content="#fdfcfb">
+__HEAD__
+__FONTS__
+<style>__LIGHT__
+__DARK__
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:28px 20px 48px}
+h1{margin:0;font-family:var(--font-display);font-size:clamp(24px,5vw,32px);font-weight:600;letter-spacing:-.02em}
+.sub{margin:8px 0 0;color:var(--ink-2);font-size:14px}
+.card{margin-top:16px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+.label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.counts .card{margin:0;text-align:center}
+.num{display:block;margin-top:4px;font-family:var(--font-display);font-size:30px;font-weight:600;color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.keyinput{flex:1 1 220px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--muted)}
+.btn.ok{border-color:var(--accent);color:var(--accent-strong)}
+.btn.no{color:var(--ink-soft)}
+ul.rows{list-style:none;margin:10px 0 0;padding:0}
+ul.rows li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.rows li:last-child{border-bottom:0}
+.who{min-width:0}
+.who b{display:block;font-size:14.5px}
+.who span{font-size:11.5px;color:var(--ink-soft)}
+.acts{display:flex;gap:8px;flex:none}
+.empty{color:var(--ink-soft);font-size:13px}
+.small{margin:10px 0 0;font-size:12px;color:var(--ink-soft)}
+.note{margin:6px 0 0;font-size:12.5px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<main>
+  <h1>إدارة الصفحة</h1>
+  <p class="sub">صفحة ليك لوحدك. مش متوصّلة من أي حاجة في الموقع، ومحركات البحث متعرفهاش. الأرقام والأسامي مش بتظهر غير بالمفتاح.</p>
+
+  <form class="keyrow" id="keyform" autocomplete="off">
+    <label for="key" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">المفتاح</label>
+    <input class="keyinput" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="المفتاح">
+    <button class="btn ok" type="submit">افتح</button>
+  </form>
+  <p class="small" id="msg"></p>
+
+  <div id="panel" hidden>
+    <div class="counts">
+      <div class="card"><span class="label">عدد الزوار</span><span class="num" id="visits">…</span></div>
+      <div class="card"><span class="label">اللي دخلوا الموقع</span><span class="num" id="entered">…</span></div>
+      <div class="card"><span class="label">متصلين دلوقتي</span><span class="num" id="online">…</span></div>
+    </div>
+
+    <section class="card">
+      <span class="label">طلبات مستنية الموافقة</span>
+      <ul class="rows" id="pending"></ul>
+    </section>
+
+    <section class="card">
+      <span class="label">الأسامي الموافق عليها</span>
+      <ul class="rows" id="approved"></ul>
+    </section>
+
+    <section class="card">
+      <span class="label">حالة الصفحة</span>
+      <p class="note">آخر تحديث للصفحة: __AR_DATE__ · __FOLDERS__ فولدر · __FILES__ ملف. التحديث التلقائي بيحاول كل ٦ ساعات.</p>
+      <p class="note">الأسامي بيكتبها الزائر بنفسه؛ القواعد بترفض القصير والمكرر والكلام الفاضي، بس مفيش تحقق حقيقي. اللي بيتخزن: الاسم، وقت أول وآخر ظهور، ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان.</p>
+    </section>
+  </div>
+</main>
+<script>(function(){
+'use strict';
+var BASE='https://course-presence.abdelrahmanham88.workers.dev';
+var KEYSTORE='admin_key';
+var panel=document.getElementById('panel'),msgEl=document.getElementById('msg'),keyForm=document.getElementById('keyform'),keyInput=document.getElementById('key');
+var pendingEl=document.getElementById('pending'),approvedEl=document.getElementById('approved');
+var visitsEl=document.getElementById('visits'),enteredEl=document.getElementById('entered'),onlineEl=document.getElementById('online');
+function savedKey(){try{return localStorage.getItem(KEYSTORE)||'';}catch(e){return '';}}
+function say(t){if(msgEl)msgEl.textContent=t||'';}
+function when(ms){
+  try{return new Date(ms).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
+}
+function row(item,kind){
+  var li=document.createElement('li');
+  var who=document.createElement('span');who.className='who';
+  var b=document.createElement('b');b.textContent=item.name;
+  var t=document.createElement('span');
+  t.textContent=(kind==='pending'?'طلب: ':'آخر دخول: ')+when(kind==='pending'?item.first:item.last);
+  who.appendChild(b);who.appendChild(t);
+  var acts=document.createElement('span');acts.className='acts';
+  if(kind==='pending'){
+    var ok=document.createElement('button');ok.className='btn ok';ok.type='button';ok.textContent='موافقة';
+    ok.addEventListener('click',function(){act('/approve',item.name);});
+    var no=document.createElement('button');no.className='btn no';no.type='button';no.textContent='رفض';
+    no.addEventListener('click',function(){act('/reject',item.name);});
+    acts.appendChild(ok);acts.appendChild(no);
+  }else{
+    var rm=document.createElement('button');rm.className='btn no';rm.type='button';rm.textContent='شيل';
+    rm.addEventListener('click',function(){act('/remove',item.name);});
+    acts.appendChild(rm);
+  }
+  li.appendChild(who);li.appendChild(acts);
+  return li;
+}
+function renderList(el,items,kind,emptyText){
+  el.innerHTML='';
+  if(!items.length){
+    var li=document.createElement('li');li.className='empty';li.textContent=emptyText;el.appendChild(li);return;
+  }
+  items.forEach(function(it){el.appendChild(row(it,kind));});
+}
+function render(d){
+  panel.hidden=false;
+  enteredEl.textContent=(d.entered_total||0).toLocaleString('en-US');
+  onlineEl.textContent=(d.online||0).toLocaleString('en-US');
+  var all=d.names||[];
+  renderList(pendingEl,all.filter(function(x){return x.status==='pending';}),'pending','مفيش طلبات مستنية.');
+  renderList(approvedEl,all.filter(function(x){return x.status==='approved';}),'approved','مفيش حد موافق عليه لسه.');
+}
+function load(){
+  var k=savedKey();
+  if(!k){panel.hidden=true;return;}
+  fetch(BASE+'/admin',{cache:'no-store',headers:{'x-remove-key':k}})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&d.names){say('');render(d);}
+      else{panel.hidden=true;say('المفتاح مش مظبوط. جرب تاني.');try{localStorage.removeItem(KEYSTORE);}catch(e){}}
+    }).catch(function(){panel.hidden=true;say('مش قادر أوصل للبيانات دلوقتي.');});
+}
+function act(path,name){
+  var k=savedKey();
+  if(!k)return;
+  fetch(BASE+path+'?name='+encodeURIComponent(name),{method:'POST',cache:'no-store',headers:{'x-remove-key':k}})
+    .then(function(r){return r.ok;})
+    .then(function(ok){if(ok){say('');load();}else{say('مش عارف أنفذ الطلب. جرب تاني.');}})
+    .catch(function(){say('مش عارف أنفذ الطلب. جرب تاني.');});
+}
+if(keyForm)keyForm.addEventListener('submit',function(ev){
+  ev.preventDefault();
+  var k=keyInput.value.trim();
+  if(!k)return;
+  try{localStorage.setItem(KEYSTORE,k);}catch(e){}
+  keyInput.value='';
+  load();
+});
+if(window.fetch){
+  fetch('https://abacus.jasoncameron.dev/get/abdelrahmanhamed800.github.io/drive-visits',{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){if(d&&typeof d.value==='number'){visitsEl.textContent=d.value.toLocaleString('en-US');}else{visitsEl.textContent='—';}})
+    .catch(function(){visitsEl.textContent='—';});
+}
+load();
+})();
+</script>
+</body>
+</html>"""
+
+
+def build_admin(trees, now):
+    total = sum(count_files(t[0]) for t in trees)
+    ar_date = "%d %s %d" % (now.day, AR_MONTHS[now.month - 1], now.year)
+    page = ADMIN_TEMPLATE
+    page = page.replace("__HEAD__", HEAD_PLAIN)
+    page = page.replace("__FONTS__", FONTS_LINK)
+    page = page.replace("__LIGHT__", TOKENS_LIGHT)
+    page = page.replace("__DARK__", TOKENS_DARK)
+    page = page.replace("__FOLDERS__", str(len(trees)))
+    page = page.replace("__FILES__", str(total))
+    page = page.replace("__AR_DATE__", ar_date)
+    return page
+
+
+REDIRECT_PAGE = """<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="refresh" content="0; url=admin.html">
+<title>إدارة الصفحة</title>
+</head>
+<body>
+<p><a href="admin.html">إدارة الصفحة</a></p>
+</body>
+</html>
+"""
 
 
 def build_stats(trees, now):
