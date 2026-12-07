@@ -15,6 +15,15 @@
         109: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/109.mp3',
         112: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3'
     };
+    // Second reciter: Ahmed Abdel Razek Nasr. way2quran's page names him and its files are the
+    // same recordings as his own site (matching durations and audio). His 001 there is not
+    // al-Fatiha, so Fatiha comes from his own site.
+    var NASR_BASE = 'https://media.way2quran.com/ahmed-nasr/hafs-an-asim/';
+    var NASR_ALT = { 1: 'https://pub-099e6da140c84cee965d03954f5825d3.r2.dev/surah-001.mp3' };
+    var RECITERS = [
+        { id: 'sobhi', ar: 'إسلام صبحي', en: 'Islam Sobhi', base: BASE, alt: ALT },
+        { id: 'nasr', ar: 'أحمد عبد الرازق', en: 'Ahmed Abdel Razek', base: NASR_BASE, alt: NASR_ALT }
+    ];
     var STORE = 'quran.state';
     var DEFAULT_SURAH = 55;
     var MISSING = {};
@@ -144,7 +153,8 @@
             search: 'ابحث باسم السورة أو رقمها',
             note: '',
             off: 'مش متاحة بصوته',
-            now: function (name) { return 'سورة ' + name + ' · إسلام صبحي'; },
+            now: function (name, who) { return 'سورة ' + name + ' · ' + who; },
+            reciter: 'القارئ',
             cta: 'شغّل التلاوة',
             ctaTitle: 'القرآن الكريم بصوت إسلام صبحي',
             ctaSub: 'دوسة واحدة ويشتغل',
@@ -159,7 +169,8 @@
             search: 'Search by name or number',
             note: '',
             off: 'not in his voice',
-            now: function (name) { return 'Surat ' + name + ' · Islam Sobhi'; },
+            now: function (name, who) { return 'Surat ' + name + ' · ' + who; },
+            reciter: 'Reciter',
             cta: 'Play the recitation',
             ctaTitle: 'The Quran, recited by Islam Sobhi',
             ctaSub: 'One tap and it starts',
@@ -173,7 +184,15 @@
     function lang() { return doc.lang === 'en' ? 'en' : 'ar'; }
     function copy() { return COPY[lang()]; }
     function pad(n) { return String(n).length === 1 ? '00' + n : (String(n).length === 2 ? '0' + n : String(n)); }
-    function srcFor(n) { return ALT[n] || (BASE + pad(n) + '.mp3'); }
+    function reciterOf(id) {
+        for (var i = 0; i < RECITERS.length; i++) { if (RECITERS[i].id === id) return RECITERS[i]; }
+        return RECITERS[0];
+    }
+    function reciterName() { var r = reciterOf(state.r); return lang() === 'en' ? r.en : r.ar; }
+    function srcFor(n) {
+        var r = reciterOf(state.r);
+        return r.alt[n] || (r.base + pad(n) + '.mp3');
+    }
     function nameOf(n) {
         for (var i = 0; i < ALL.length; i++) { if (ALL[i][0] === n) return ALL[i][1]; }
         return '';
@@ -183,6 +202,7 @@
     try { saved = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { saved = null; }
 
     var state = {
+        r: (saved && saved.r && reciterOf(saved.r).id === saved.r) ? saved.r : RECITERS[0].id,
         n: (saved && !MISSING[saved.n] && nameOf(saved.n)) ? saved.n : DEFAULT_SURAH,
         t: (saved && typeof saved.t === 'number') ? saved.t : 0,
         p: true
@@ -217,6 +237,7 @@
         '<audio id="quran-audio" controls preload="auto"></audio>' +
         '<div class="quran-loading" id="quran-loading" hidden><span class="quran-spin" aria-hidden="true"></span><span id="quran-loading-text"></span></div>' +
         '<div class="quran-list" id="quran-list" hidden>' +
+        '<div class="quran-reciters" id="quran-reciters" role="group"></div>' +
         '<input type="search" id="quran-search" class="quran-search" autocomplete="off" spellcheck="false">' +
         '<ul class="quran-surahs" id="quran-surahs"></ul>' +
         '<p class="quran-note" id="quran-note"></p>' +
@@ -253,6 +274,7 @@
     function save() {
         try {
             localStorage.setItem(STORE, JSON.stringify({
+                r: state.r,
                 n: state.n,
                 t: Math.round(audio.currentTime || 0),
                 p: !audio.paused
@@ -280,8 +302,47 @@
         searchBox.setAttribute('aria-label', c.search);
         noteEl.textContent = c.note;
         if (!loadingEl.hidden) loadingText.textContent = c.load;
-        nowLabel.textContent = c.now(nameOf(state.n));
+        nowLabel.textContent = c.now(nameOf(state.n), reciterName());
+        markReciter();
         markCurrent();
+    }
+
+    var reciterBox = document.getElementById('quran-reciters');
+
+    function markReciter() {
+        if (!reciterBox) return;
+        var kids = reciterBox.querySelectorAll('button');
+        for (var i = 0; i < kids.length; i++) {
+            var on = kids[i].getAttribute('data-reciter') === state.r;
+            if (on) { kids[i].classList.add('is-on'); } else { kids[i].classList.remove('is-on'); }
+            kids[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+    }
+
+    function buildReciters() {
+        if (!reciterBox) return;
+        reciterBox.innerHTML = '';
+        reciterBox.setAttribute('aria-label', copy().reciter);
+        RECITERS.forEach(function (r) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'quran-chip';
+            b.setAttribute('data-reciter', r.id);
+            b.textContent = lang() === 'en' ? r.en : r.ar;
+            b.addEventListener('click', function () { chooseReciter(r.id); });
+            reciterBox.appendChild(b);
+        });
+        markReciter();
+    }
+
+    function chooseReciter(id) {
+        if (!id || id === state.r) return;
+        var wasPlaying = !audio.paused;
+        state.r = id;
+        save();
+        setSurah(state.n, false);
+        if (wasPlaying) play();
+        markReciter();
     }
 
     function buildList() {
@@ -332,7 +393,7 @@
         state.t = keepTime ? state.t : 0;
         audio.src = srcFor(n);
         if (!keepTime) { try { audio.currentTime = 0; } catch (e) {} }
-        nowLabel.textContent = copy().now(nameOf(n));
+        nowLabel.textContent = copy().now(nameOf(n), reciterName());
         markCurrent();
     }
 
@@ -416,10 +477,11 @@
     var lastLang = lang();
     if (window.MutationObserver) {
         new MutationObserver(function () {
-            if (lang() !== lastLang) { lastLang = lang(); buildList(); render(); }
+            if (lang() !== lastLang) { lastLang = lang(); buildReciters(); buildList(); render(); }
         }).observe(doc, { attributes: true, attributeFilter: ['lang'] });
     }
 
+    buildReciters();
     buildList();
     render();
     setSurah(state.n, true);
