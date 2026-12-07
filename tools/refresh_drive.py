@@ -322,7 +322,6 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 .gate-err{margin:0;font-size:12px;font-weight:600;color:#b05046}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
-.saved-note{margin:6px 0 0;font-size:11px;color:var(--ink-soft);opacity:.85}
 .gate-wait{margin:0;font-size:12px;line-height:1.6;color:var(--ink-soft)}
 .gate-sent{margin:4px 0 0;padding:14px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--accent-soft);text-align:center}
 .gate-sent-main{margin:0;font-size:14px;font-weight:600;line-height:1.7;color:var(--ink)}
@@ -405,7 +404,6 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
 
 <footer>
   <p><span data-ar="آخر تحديث للصفحة: __AR_DATE__." data-en="Page last updated __EN_DATE__.">آخر تحديث للصفحة: __AR_DATE__.</span></p>
-  <p class="saved-note">الأسماء اللي بتتكتب في شاشة الدخول بتتسجل عند صاحب الصفحة.</p>
   <p class="hello" id="hello" hidden></p>
 </footer>
 <script>(function(){
