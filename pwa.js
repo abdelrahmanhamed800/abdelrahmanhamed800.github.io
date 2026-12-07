@@ -1,4 +1,4 @@
-/* Install prompt + service worker for the site. Nothing here touches the Quran player. */
+/* Install button + service worker for the site. Nothing here touches the Quran player. */
 (function () {
     'use strict';
 
@@ -8,15 +8,24 @@
         });
     }
 
-    var KEY = 'pwa.bar.hidden';
-    var bar = null;
+    var btn = null;
+    var hint = null;
     var deferred = null;
 
     function lang() { return document.documentElement.lang === 'en' ? 'en' : 'ar'; }
+
     function copy() {
         return lang() === 'en'
-            ? { title: 'Put the site on your home screen', sub: 'It opens like an app, no browser bar', btn: 'Install', close: 'Close' }
-            : { title: 'ثبّت الموقع على شاشتك', sub: 'يفتح زي التطبيق، من غير شريط المتصفح', btn: 'تثبيت', close: 'إغلاق' };
+            ? {
+                btn: 'Install the site on your phone',
+                ios: 'In Safari: tap Share, then Add to Home Screen.',
+                other: 'Browser menu: Install app or Add to Home Screen.'
+            }
+            : {
+                btn: 'ثبّت الموقع على شاشتك',
+                ios: 'من Safari: زر المشاركة، ثم إضافة إلى الشاشة الرئيسية.',
+                other: 'من قائمة المتصفح: تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية.'
+            };
     }
 
     function standalone() {
@@ -24,8 +33,9 @@
             window.navigator.standalone === true;
     }
 
-    function hidden() {
-        try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+    function isIos() {
+        return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     }
 
     function style() {
@@ -33,74 +43,74 @@
         var s = document.createElement('style');
         s.id = 'pwa-style';
         s.textContent =
-            '.pwa-bar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;display:flex;align-items:center;gap:10px;' +
-            'padding:12px 14px;border-radius:16px;background:var(--surface,#fff);color:var(--ink,#4d3533);' +
-            'border:1px solid var(--line,rgba(77,53,51,.13));box-shadow:0 6px 24px rgba(77,53,51,.16);' +
-            'font-family:var(--font-body,system-ui,sans-serif)}' +
-            '.pwa-bar[hidden]{display:none}' +
-            '.pwa-bar-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}' +
-            '.pwa-bar-text strong{font-size:14px;font-weight:600}' +
-            '.pwa-bar-text span{font-size:12px;color:var(--ink-2,rgba(77,53,51,.74))}' +
-            '.pwa-bar-btn{flex:none;border:0;cursor:pointer;padding:9px 16px;border-radius:999px;font:inherit;font-size:13px;' +
-            'font-weight:600;background:var(--accent,#3f7a6b);color:#fff}' +
-            '.pwa-bar-x{flex:none;border:0;background:transparent;cursor:pointer;font-size:18px;line-height:1;' +
-            'color:var(--ink-soft,#6d5f5d);padding:4px 6px}';
+            '.pwa-install-wrap{margin:16px 0 0;text-align:center}' +
+            '.pwa-install{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:999px;' +
+            'border:1px solid var(--line,rgba(77,53,51,.16));background:transparent;' +
+            'color:var(--ink-soft,rgba(77,53,51,.66));font-family:inherit;font-size:12px;line-height:1.2;' +
+            'cursor:pointer;transition:color .2s ease,border-color .2s ease}' +
+            '.pwa-install:hover,.pwa-install:focus-visible{color:var(--ink,#4d3533);border-color:currentColor}' +
+            '.pwa-hint{margin:8px 0 0;font-size:11.5px;line-height:1.5;color:var(--ink-soft,rgba(77,53,51,.66))}' +
+            '.pwa-hint[hidden]{display:none}';
         document.head.appendChild(s);
     }
 
     function build() {
-        if (bar) return bar;
+        if (btn) return;
         style();
-        bar = document.createElement('div');
-        bar.className = 'pwa-bar';
-        bar.id = 'pwa-bar';
-        bar.hidden = true;
-        bar.innerHTML = '<div class="pwa-bar-text"><strong id="pwa-bar-title"></strong><span id="pwa-bar-sub"></span></div>' +
-            '<button type="button" class="pwa-bar-btn" id="pwa-bar-btn"></button>' +
-            '<button type="button" class="pwa-bar-x" id="pwa-bar-x">&times;</button>';
-        document.body.appendChild(bar);
-
-        document.getElementById('pwa-bar-btn').addEventListener('click', function () {
-            if (!deferred) return;
-            deferred.prompt();
-            deferred = null;
-            hide();
+        var wrap = document.createElement('div');
+        wrap.className = 'pwa-install-wrap';
+        wrap.innerHTML = '<button type="button" class="pwa-install" id="pwa-install"></button>' +
+            '<p class="pwa-hint" id="pwa-hint" hidden></p>';
+        var foot = document.querySelector('footer');
+        if (foot) { foot.appendChild(wrap); } else { document.body.appendChild(wrap); }
+        btn = document.getElementById('pwa-install');
+        hint = document.getElementById('pwa-hint');
+        btn.addEventListener('click', function () {
+            if (deferred) {
+                deferred.prompt();
+                deferred = null;
+                return;
+            }
+            var c = copy();
+            hint.textContent = isIos() ? c.ios : c.other;
+            hint.hidden = !hint.hidden;
         });
-        document.getElementById('pwa-bar-x').addEventListener('click', function () {
-            hide();
-            try { localStorage.setItem(KEY, '1'); } catch (e) {}
-        });
-        return bar;
+        fill();
     }
 
     function fill() {
+        if (!btn) return;
         var c = copy();
-        document.getElementById('pwa-bar-title').textContent = c.title;
-        document.getElementById('pwa-bar-sub').textContent = c.sub;
-        document.getElementById('pwa-bar-btn').textContent = c.btn;
-        document.getElementById('pwa-bar-x').setAttribute('aria-label', c.close);
+        btn.textContent = c.btn;
+        btn.setAttribute('aria-label', c.btn);
+        if (hint && !hint.hidden) hint.textContent = isIos() ? c.ios : c.other;
     }
 
-    function show() {
-        if (standalone() || hidden()) return;
+    function ready() {
+        if (standalone()) return;
         build();
-        fill();
-        bar.hidden = false;
     }
 
-    function hide() { if (bar) bar.hidden = true; }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ready);
+    } else {
+        ready();
+    }
 
     window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferred = e;
-        show();
+        ready();
     });
 
-    window.addEventListener('appinstalled', function () { deferred = null; hide(); });
+    window.addEventListener('appinstalled', function () {
+        deferred = null;
+        var wrap = document.querySelector('.pwa-install-wrap');
+        if (wrap) wrap.hidden = true;
+    });
 
     if (window.MutationObserver) {
-        new MutationObserver(function () {
-            if (bar && !bar.hidden) fill();
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+        new MutationObserver(function () { fill(); })
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     }
 })();
