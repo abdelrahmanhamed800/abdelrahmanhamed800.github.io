@@ -326,6 +326,7 @@ html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-sent{margin:4px 0 0;padding:14px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--accent-soft);text-align:center}
 .gate-sent-main{margin:0;font-size:14px;font-weight:600;line-height:1.7;color:var(--ink)}
 .gate-sent-sub{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--ink-2)}
+.gate-rejected{border-color:var(--ink-soft);background:transparent}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -360,6 +361,10 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
     <div class="gate-sent" id="gate-sent" hidden role="status">
       <p class="gate-sent-main">تم إرسال اسمك لصاحب الصفحة، وهو هيوافق عليه.</p>
       <p class="gate-sent-sub">مش هتقدر تدخل غير لما يوافق. ارجع افتح الصفحة تاني بعد شوية.</p>
+    </div>
+    <div class="gate-sent gate-rejected" id="gate-rejected" hidden role="status">
+      <p class="gate-sent-main">طلبك اترفض من صاحب الصفحة.</p>
+      <p class="gate-sent-sub">مش هتقدر تفتح الصفحة من المتصفح ده. لو فيه لبس، كلمه وهو يقدر يوافق عليك.</p>
     </div>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
     <p class="gate-wait" id="gate-wait" hidden>اسمك مستني موافقة صاحب الصفحة. مش هتقدر تدخل غير لما يوافق.</p>
@@ -496,12 +501,25 @@ function gateError(ar,en){
 
 function showWait(){
   var box=document.getElementById('gate-sent'),form=document.getElementById('gate-form'),
-      sub=document.querySelector('.gate-sub'),w=document.getElementById('gate-wait');
+      sub=document.querySelector('.gate-sub'),w=document.getElementById('gate-wait'),
+      rj=document.getElementById('gate-rejected');
   if(gateErr)gateErr.hidden=true;
   if(w)w.hidden=true;
+  if(rj)rj.hidden=true;
   if(sub)sub.style.display='none';
   if(form)form.style.display='none';
   if(box)box.hidden=false;
+}
+function showRejected(){
+  var box=document.getElementById('gate-sent'),form=document.getElementById('gate-form'),
+      sub=document.querySelector('.gate-sub'),w=document.getElementById('gate-wait'),
+      rj=document.getElementById('gate-rejected');
+  if(gateErr)gateErr.hidden=true;
+  if(box)box.hidden=true;
+  if(w)w.hidden=true;
+  if(sub)sub.style.display='none';
+  if(form)form.style.display='none';
+  if(rj)rj.hidden=false;
 }
 function showReturnWait(){
   var w=document.getElementById('gate-wait'),sub=document.querySelector('.gate-sub'),
@@ -515,19 +533,32 @@ function showReturnWait(){
 function enterPage(n){
   visitorName=n;
   try{localStorage.setItem('visitor',n);sessionStorage.setItem('vok','1');}catch(e){}
-  var w=document.getElementById('gate-wait'),box=document.getElementById('gate-sent');
+  var w=document.getElementById('gate-wait'),box=document.getElementById('gate-sent'),
+      rj=document.getElementById('gate-rejected');
   if(w)w.hidden=true;
   if(box)box.hidden=true;
+  if(rj)rj.hidden=true;
   root.className=root.className.replace(/\s*gated/g,'');
   greetNow();
 }
+function deviceId(){
+  var d='';
+  try{
+    d=localStorage.getItem('device')||'';
+    if(!d){
+      d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'d'+Date.now()+Math.random().toString(36).slice(2);
+      localStorage.setItem('device',d);
+    }
+  }catch(e){}
+  return d;
+}
 function sendName(n,cb){
   var psid=presenceSid();
-  if(!window.fetch||!psid){cb(false);return;}
-  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'})
-    .then(function(r){return r.ok?r.json():null;})
-    .then(function(d){cb(!!(d&&d.status==='approved'));})
-    .catch(function(){cb(false);});
+  if(!window.fetch||!psid){cb({code:0});return;}
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&did='+encodeURIComponent(deviceId())+'&name='+encodeURIComponent(n),{cache:'no-store'})
+    .then(function(r){return r.json().then(function(d){return {code:r.status,body:d};},function(){return {code:r.status};});})
+    .then(function(res){cb(res);})
+    .catch(function(){cb({code:0});});
 }
 function greetNow(){
   if(!hello)return;
@@ -538,12 +569,20 @@ function greetNow(){
 }
 try{visitorName=localStorage.getItem('visitor')||'';}catch(e){}
 if(visitorName==='guest'){visitorName='';try{localStorage.removeItem('visitor');}catch(e){}}
+/* one device, one name: once a name is stored here the field is locked to it */
+if(visitorName&&gateName){gateName.readOnly=true;gateName.setAttribute('aria-readonly','true');}
 if(gate&&root.className.indexOf('gated')>-1&&gateForm){
   setTimeout(function(){if(gateName)gateName.focus();},80);
   gateForm.addEventListener('submit',function(ev){
     ev.preventDefault();
     var raw=gateName?gateName.value:'';
     var n=raw.replace(/^\s+|\s+$/g,'');
+    if(visitorName&&n&&n.toLowerCase()!==visitorName.toLowerCase()){
+      gateError('المتصفح ده مربوط باسم تاني. مش هتقدر تدخل باسم مختلف من نفس المتصفح.','This browser is already tied to a name. You cannot enter with a different one.');
+      if(gateName){gateName.value=visitorName;gateName.setAttribute('aria-invalid','true');}
+      return;
+    }
+    if(visitorName){n=visitorName;}
     if(!n){
       gateError('اكتب اسمك الأول عشان تكمل.','Please type your name to continue.');
       if(gateName){gateName.value='';gateName.setAttribute('aria-invalid','true');gateName.focus();}
@@ -556,8 +595,15 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
     }
     /* remember the name on this device either way; the server still decides on every load */
     try{localStorage.setItem('visitor',n);}catch(e){}
-    sendName(n,function(ok){
-      if(ok){enterPage(n);}else{showWait();}
+    sendName(n,function(res){
+      if(res&&res.code===409){
+        gateError('المتصفح ده مربوط باسم تاني. مش هتقدر تدخل باسم مختلف من نفس المتصفح.','This browser is already tied to a name. You cannot enter with a different one.');
+        if(gateName){gateName.value=visitorName||n;}
+        return;
+      }
+      if(res&&res.body&&res.body.status==='approved'){enterPage(n);return;}
+      if(res&&res.body&&res.body.status==='rejected'){showRejected();return;}
+      showWait();
     });
   });
   if(gateName)gateName.addEventListener('input',function(){
@@ -622,6 +668,7 @@ function presenceSid(){
       root.className=root.className+' gated';
       try{sessionStorage.removeItem('vok');}catch(e){}
       if(gateName)gateName.value=n;
+      if(st==='rejected'){showRejected();return;}
       if(st==='pending'){showWait();}
     })
     .catch(function(){});
@@ -980,6 +1027,11 @@ ul.rows li:last-child{border-bottom:0}
     </section>
 
     <section class="card">
+      <span class="label">الأسامي المرفوضة</span>
+      <ul class="rows" id="rejected"></ul>
+    </section>
+
+    <section class="card">
       <span class="label">حالة الصفحة</span>
       <p class="note">آخر تحديث للصفحة: __AR_DATE__ · __FOLDERS__ فولدر · __FILES__ ملف. التحديث التلقائي بيحاول كل ٦ ساعات.</p>
       <p class="note">الأسامي بيكتبها الزائر بنفسه؛ القواعد بترفض القصير والمكرر والكلام الفاضي، بس مفيش تحقق حقيقي. اللي بيتخزن: الاسم، وقت أول وآخر ظهور، ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان.</p>
@@ -991,7 +1043,7 @@ ul.rows li:last-child{border-bottom:0}
 var BASE='https://course-presence.abdelrahmanham88.workers.dev';
 var KEYSTORE='admin_key';
 var panel=document.getElementById('panel'),msgEl=document.getElementById('msg'),keyForm=document.getElementById('keyform'),keyInput=document.getElementById('key');
-var pendingEl=document.getElementById('pending'),approvedEl=document.getElementById('approved');
+var pendingEl=document.getElementById('pending'),approvedEl=document.getElementById('approved'),rejectedEl=document.getElementById('rejected');
 var visitsEl=document.getElementById('visits'),enteredEl=document.getElementById('entered'),onlineEl=document.getElementById('online');
 function savedKey(){try{return localStorage.getItem(KEYSTORE)||'';}catch(e){return '';}}
 function say(t){if(msgEl)msgEl.textContent=t||'';}
@@ -1003,7 +1055,7 @@ function row(item,kind){
   var who=document.createElement('span');who.className='who';
   var b=document.createElement('b');b.textContent=item.name;
   var t=document.createElement('span');
-  t.textContent=(kind==='pending'?'طلب: ':'آخر دخول: ')+when(kind==='pending'?item.first:item.last);
+  t.textContent=(kind==='pending'?'طلب: ':(kind==='rejected'?'اترفض: ':'آخر دخول: '))+when(kind==='pending'?item.first:(kind==='rejected'?item.last:item.last));
   who.appendChild(b);who.appendChild(t);
   var acts=document.createElement('span');acts.className='acts';
   if(kind==='pending'){
@@ -1012,6 +1064,10 @@ function row(item,kind){
     var no=document.createElement('button');no.className='btn no';no.type='button';no.textContent='رفض';
     no.addEventListener('click',function(){act('/reject',item.name);});
     acts.appendChild(ok);acts.appendChild(no);
+  }else if(kind==='rejected'){
+    var ok2=document.createElement('button');ok2.className='btn ok';ok2.type='button';ok2.textContent='موافقة';
+    ok2.addEventListener('click',function(){act('/approve',item.name);});
+    acts.appendChild(ok2);
   }else{
     var rm=document.createElement('button');rm.className='btn no';rm.type='button';rm.textContent='شيل';
     rm.addEventListener('click',function(){act('/remove',item.name);});
@@ -1034,6 +1090,7 @@ function render(d){
   var all=d.names||[];
   renderList(pendingEl,all.filter(function(x){return x.status==='pending';}),'pending','مفيش طلبات مستنية.');
   renderList(approvedEl,all.filter(function(x){return x.status==='approved';}),'approved','مفيش حد موافق عليه لسه.');
+  if(rejectedEl)renderList(rejectedEl,all.filter(function(x){return x.status==='rejected';}),'rejected','مفيش أسامي مرفوضة.');
 }
 function load(){
   var k=savedKey();
