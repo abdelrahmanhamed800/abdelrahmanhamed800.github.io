@@ -30,6 +30,12 @@ h1{margin:0;font-family:var(--font-display);font-size:clamp(26px,6vw,34px);font-
 .num.small{font-size:19px}
 .num.na{font-size:17px;color:var(--ink-soft)}
 .note{font-size:12px;color:var(--ink-soft);line-height:1.6}
+.names{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px;max-height:340px;overflow:auto}
+.names li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.names li:last-child{border-bottom:0}
+.names .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.names .when{color:var(--ink-soft);font-size:11.5px;white-space:nowrap;flex:none}
+.names li.empty{color:var(--ink-soft);font-weight:400}
 .wide{margin-top:14px}
 .wide p{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
 footer{max-width:820px;margin:22px auto 0;padding:16px 20px 40px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)}
@@ -57,9 +63,9 @@ footer p{margin:0}
       <span class="note" id="visits-note" data-ar="بتتزاد مرة واحدة لكل جلسة متصفح." data-en="Counted once per browser session.">بتتزاد مرة واحدة لكل جلسة متصفح.</span>
     </section>
     <section class="card">
-      <span class="label" data-ar="متصل الآن" data-en="Online now">متصل الآن</span>
-      <span class="num na" data-ar="مش متاح" data-en="Not available">مش متاح</span>
-      <span class="note" data-ar="محتاج سيرفر أو خدمة بتتابع الزوار لحظة بلحظة، واستضافة GitHub الثابتة مفيهاش حاجة زي كده." data-en="Needs a server or a live-presence service; static GitHub Pages has neither.">محتاج سيرفر أو خدمة بتتابع الزوار لحظة بلحظة، واستضافة GitHub الثابتة مفيهاش حاجة زي كده.</span>
+      <span class="label" data-ar="على الصفحة دلوقتي" data-en="On the page right now">على الصفحة دلوقتي</span>
+      <span class="num na" id="online" data-ar="…" data-en="…">…</span>
+      <span class="note" id="online-note" data-ar="عدد المتصفحات اللي فاتحة صفحة الملفات في آخر ٣ دقايق." data-en="Browsers with the course files page open in the last 3 minutes.">عدد المتصفحات اللي فاتحة صفحة الملفات في آخر ٣ دقايق.</span>
     </section>
     <section class="card">
       <span class="label" data-ar="الملفات" data-en="Files">الملفات</span>
@@ -74,8 +80,21 @@ footer p{margin:0}
   </div>
 
   <section class="card wide">
+    <span class="label" data-ar="الأسامي اللي دخلت" data-en="Names entered">الأسامي اللي دخلت</span>
+    <span class="num small na" id="names-total">…</span>
+    <span class="note" data-ar="عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول." data-en="Distinct names typed on the entry screen.">عدد الأسامي المختلفة اللي اتكتبت على شاشة الدخول.</span>
+    <ol class="names" id="names-list"></ol>
+    <p data-ar="شاشة الدخول بتقول للزائر إن الاسم بيتسجل. والاسم بيكتبه الزائر بنفسه ومفيش أي تحقق منه: أي حد يقدر يكتب أي حرف، والشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب." data-en="The entry screen tells each visitor the name is saved. The name is typed by the visitor and never checked: anyone can type anything, and one person can show up under a different name from another browser. What is stored is the name, when it was first and last seen, and a random tab id — no IP, no browser details, no location, and no link to any account.">شاشة الدخول بتقول للزائر إن الاسم بيتسجل. والاسم بيكتبه الزائر بنفسه ومفيش أي تحقق منه: أي حد يقدر يكتب أي حرف، والشخص الواحد ممكن يظهر باسم مختلف لو دخل من متصفح تاني. اللي بيتخزن هو الاسم ووقت أول ظهور وآخر ظهور ومعرّف عشوائي للتاب — مفيش IP ولا نوع متصفح ولا مكان، ومفيش أي ربط بحساب.</p>
+  </section>
+
+  <section class="card wide">
     <span class="label" data-ar="الرقم ده بيعد إيه بالظبط" data-en="What the number counts">الرقم ده بيعد إيه بالظبط</span>
     <p data-ar="كل مرة حد يفتح صفحة الملفات، المتصفح بيبعت طلب زيادة للعداد مرة واحدة في الجلسة. يعني الرقم بيقرب من عدد الزيارات، بس مش دقيق: نفس الشخص لو فتح من متصفح تاني أو بعد ما الجلسة تقفل بيتحسب تاني، والعداد مش بيعرف يفرّق بين زائر حقيقي وبوت، وأي حد يقدر يزوّده لو عايز. الخدمة اللي بتعد مجانية ومش مضمونة إنها تفضل شغالة." data-en="Each time someone opens the course files page, their browser adds one to the counter, once per session. So the number is close to the number of visits, but not exact: the same person opening it from another browser, or after their session ends, counts again; it cannot tell a real visitor from a bot; and anyone can inflate it. The counting service is free and not guaranteed to stay up.">كل مرة حد يفتح صفحة الملفات، المتصفح بيبعت طلب زيادة للعداد مرة واحدة في الجلسة. يعني الرقم بيقرب من عدد الزيارات، بس مش دقيق: نفس الشخص لو فتح من متصفح تاني أو بعد ما الجلسة تقفل بيتحسب تاني، والعداد مش بيعرف يفرّق بين زائر حقيقي وبوت، وأي حد يقدر يزوّده لو عايز. الخدمة اللي بتعد مجانية ومش مضمونة إنها تفضل شغالة.</p>
+  </section>
+
+  <section class="card wide">
+    <span class="label" data-ar="رقم «على الصفحة دلوقتي»" data-en="The live number">رقم «على الصفحة دلوقتي»</span>
+    <p data-ar="الرقم ده جاي من Cloudflare Worker صغير اسمه course-presence. صفحة الملفات بتبعت له إشارة مرة كل دقيقة وهي مفتوحة، ومعاها معرّف عشوائي لكل تاب. أي معرّف بيسكت أكتر من ٣ دقايق بيخرج من العد. مفيش أي بيانات شخصية بتتخزن: لا اسم ولا إيميل ولا IP." data-en="This number comes from a small Cloudflare Worker called course-presence. The course files page pings it once a minute while it is open, with a random id per tab. An id that goes quiet for more than 3 minutes drops out of the count. No personal data is stored: no name, no email, no IP.">الرقم ده جاي من Cloudflare Worker صغير اسمه course-presence. صفحة الملفات بتبعت له إشارة مرة كل دقيقة وهي مفتوحة، ومعاها معرّف عشوائي لكل تاب. أي معرّف بيسكت أكتر من ٣ دقايق بيخرج من العد. مفيش أي بيانات شخصية بتتخزن: لا اسم ولا إيميل ولا IP.</p>
   </section>
 
   <section class="card wide">
@@ -130,6 +149,57 @@ function fail(){
   outNote.setAttribute('data-en','Could not read the counter right now.');
   outNote.textContent=ar?'مش قادر أقرا العداد دلوقتي.':'Could not read the counter right now.';
 }
+var live=document.getElementById('online'),liveNote=document.getElementById('online-note');
+function liveFail(){
+  if(liveNote){
+    var ar0=root.lang!=='en';
+    liveNote.setAttribute('data-ar','مش قادر أقرا العداد دلوقتي.');
+    liveNote.setAttribute('data-en','Could not read the live count right now.');
+    liveNote.textContent=ar0?'مش قادر أقرا العداد دلوقتي.':'Could not read the live count right now.';
+  }
+}
+var namesTotal=document.getElementById('names-total'),namesList=document.getElementById('names-list');
+function fmtWhen(ms){
+  try{return new Date(ms).toLocaleString(root.lang==='en'?'en-GB':'ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
+}
+function renderNames(d){
+  if(!namesTotal||!namesList)return;
+  var list=(d&&d.names)||[],ar=root.lang!=='en';
+  if(d&&typeof d.names_total==='number'){
+    namesTotal.textContent=d.names_total.toLocaleString('en-US');
+    namesTotal.classList.remove('na');
+  }
+  namesList.innerHTML='';
+  if(!list.length){
+    var empty=document.createElement('li');
+    empty.className='empty';
+    empty.textContent=ar?'لسه محدش كتب اسم.':'Nobody has entered a name yet.';
+    namesList.appendChild(empty);
+    return;
+  }
+  list.slice(0,100).forEach(function(item){
+    var li=document.createElement('li');
+    var nm=document.createElement('span');nm.className='nm';nm.textContent=item.name||'';
+    var wh=document.createElement('span');wh.className='when';
+    wh.textContent=(ar?'آخر مرة: ':'last seen ')+fmtWhen(item.last);
+    li.appendChild(nm);li.appendChild(wh);
+    namesList.appendChild(li);
+  });
+}
+function readLive(){
+  if(!live||!window.fetch)return;
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/list',{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&typeof d.online==='number'&&isFinite(d.online)){
+        live.textContent=d.online.toLocaleString('en-US');
+        live.classList.remove('na');
+        renderNames(d);
+      }else{liveFail();}
+    }).catch(liveFail);
+}
+readLive();
+setInterval(readLive,30000);
 if(out&&window.fetch){
   fetch('https://abacus.jasoncameron.dev/get/abdelrahmanhamed800.github.io/drive-visits',{cache:'no-store'})
     .then(function(r){return r.ok?r.json():null;})

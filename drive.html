@@ -117,6 +117,7 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
 .gate-hint{margin:0;font-size:11.5px;color:var(--ink-soft)}
+.gate-save{margin:0;font-size:11.5px;color:var(--ink-soft)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -149,6 +150,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
+    <p class="gate-save" data-ar="اسمك هيتسجل عند صاحب الصفحة." data-en="Your name is saved for the site owner.">اسمك هيتسجل عند صاحب الصفحة.</p>
     <p class="gate-hint" data-ar="شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي." data-en="Just a welcome screen for the look — no password, no real sign-in.">شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي.</p>
   </div>
 </div>
@@ -323,6 +325,11 @@ if(gate&&root.className.indexOf('gated')>-1&&gateForm){
     }
     visitorName=n;
     try{localStorage.setItem('visitor',n);}catch(e){}
+    /* tell the presence Worker the name, with the random tab id and nothing else */
+    try{
+      var psid=presenceSid();
+      if(window.fetch&&psid)fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
+    }catch(e){}
     root.className=root.className.replace(/\s*gated/g,'');
     greetNow();
   });
@@ -341,6 +348,45 @@ greetNow();
   if(done)return;
   fetch('https://abacus.jasoncameron.dev/hit/abdelrahmanhamed800.github.io/drive-visits',{cache:'no-store'})
     .then(function(r){if(r.ok){try{sessionStorage.setItem('counted','1');}catch(e){}}}).catch(function(){});
+})();
+
+/* one random per-tab id, shared by the heartbeat and the name record */
+function presenceSid(){
+  var sid='';
+  try{
+    sid=sessionStorage.getItem('psid')||'';
+    if(!sid){
+      sid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
+      sessionStorage.setItem('psid',sid);
+    }
+  }catch(e){}
+  return sid;
+}
+
+/* presence heartbeat for the private stats page: the random id, nothing else */
+(function(){
+  if(!window.fetch)return;
+  var sid=presenceSid();
+  if(!sid)return;
+  var url='https://course-presence.abdelrahmanham88.workers.dev/seen?sid='+encodeURIComponent(sid);
+  function ping(){
+    if(document.visibilityState==='hidden')return;
+    fetch(url,{cache:'no-store'}).catch(function(){});
+  }
+  ping();
+  setInterval(ping,60000);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible')ping();
+  });
+})();
+
+/* a browser that already has a name refreshes its last-seen record once per load */
+(function(){
+  var n=(visitorName||'').trim().slice(0,40);
+  if(!n||!window.fetch)return;
+  var psid=presenceSid();
+  if(!psid)return;
+  fetch('https://course-presence.abdelrahmanham88.workers.dev/name?sid='+encodeURIComponent(psid)+'&name='+encodeURIComponent(n),{cache:'no-store'}).catch(function(){});
 })();
 })();
 </script>
