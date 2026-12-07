@@ -334,6 +334,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
 @media (max-width:520px){.card-meta{width:100%;justify-content:space-between}.file .date{display:none}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="quran.css">
 </head>
 <body>
 <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
@@ -674,6 +675,7 @@ function presenceSid(){
 })();
 })();
 </script>
+<script src="quran.js" defer></script>
 </body>
 </html>"""
 
