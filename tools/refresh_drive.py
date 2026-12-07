@@ -211,7 +211,7 @@ TEMPLATE = r"""<!doctype html>
 <meta property="og:description" content="كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#fdfcfb">
-<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}if(!localStorage.getItem("visitor"))document.documentElement.className+=" gated";}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,6 +315,9 @@ html.gated body{overflow:hidden}
 .gate-btn{flex:none;min-height:46px;padding:0 20px;border:1px solid var(--accent);border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;transition:background .2s ease,border-color .2s ease}
 .gate-btn:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
 html[data-theme="dark"] .gate-btn{color:#12100d}
+.gate-err{margin:0;font-size:12px;font-weight:600;color:#b05046}
+html[data-theme="dark"] .gate-err{color:#e08b80}
+.gate-input[aria-invalid="true"]{border-color:#b05046}
 .gate-hint{margin:0;font-size:11.5px;color:var(--ink-soft)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
@@ -341,12 +344,13 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <img class="portrait" id="gate-portrait" alt="عبدالرحمن حامد" width="104" height="104">
     </div>
     <p class="gate-title" id="gate-title" data-ar="أهلاً بيك 👋" data-en="Welcome 👋">أهلاً بيك 👋</p>
-    <p class="gate-sub" data-ar="اكتب اسمك الأول عشان تكمل، أو سيبها فاضية ودوس دخول." data-en="Type your first name to continue, or leave it empty and press continue.">اكتب اسمك الأول عشان تكمل، أو سيبها فاضية ودوس دخول.</p>
+    <p class="gate-sub" data-ar="اكتب اسمك الأول عشان تكمل." data-en="Type your first name to continue.">اكتب اسمك الأول عشان تكمل.</p>
     <form class="gate-form" id="gate-form" autocomplete="off">
       <label class="gate-sr" for="gate-name" data-ar="اسمك" data-en="Your name">اسمك</label>
-      <input class="gate-input" id="gate-name" type="text" name="visitor" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="اسمك" data-ar-placeholder="اسمك" data-en-placeholder="Your name">
+      <input class="gate-input" id="gate-name" type="text" name="visitor" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" aria-describedby="gate-err" placeholder="اسمك" data-ar-placeholder="اسمك" data-en-placeholder="Your name">
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
+    <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
     <p class="gate-hint" data-ar="شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي." data-en="Just a welcome screen for the look — no password, no real sign-in.">شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي.</p>
   </div>
 </div>
@@ -443,7 +447,8 @@ if(gateLangBtn)gateLangBtn.addEventListener('click',function(){applyLang(root.la
 /* welcome gate: cosmetic only, no password field, nothing is checked */
 var gate=document.getElementById('gate'),gateForm=document.getElementById('gate-form'),
     gateName=document.getElementById('gate-name'),gatePortrait=document.getElementById('gate-portrait'),
-    pagePortrait=document.querySelector('main .portrait'),hello=document.getElementById('hello');
+    pagePortrait=document.querySelector('main .portrait'),hello=document.getElementById('hello'),
+    gateErr=document.getElementById('gate-err');
 if(gatePortrait&&pagePortrait)gatePortrait.src=pagePortrait.src;
 function greetNow(){
   if(!hello)return;
@@ -453,15 +458,25 @@ function greetNow(){
   hello.hidden=false;
 }
 try{visitorName=localStorage.getItem('visitor')||'';}catch(e){}
-if(visitorName==='guest')visitorName='';
+if(visitorName==='guest'){visitorName='';try{localStorage.removeItem('visitor');}catch(e){}}
 if(gate&&root.className.indexOf('gated')>-1&&gateForm){
   setTimeout(function(){if(gateName)gateName.focus();},80);
   gateForm.addEventListener('submit',function(ev){
     ev.preventDefault();
-    visitorName=gateName?gateName.value.trim().slice(0,40):'';
-    try{localStorage.setItem('visitor',visitorName||'guest');}catch(e){}
+    var n=gateName?gateName.value.trim().slice(0,40):'';
+    if(!n){
+      if(gateErr){gateErr.hidden=false;}
+      if(gateName){gateName.setAttribute('aria-invalid','true');gateName.focus();}
+      return;
+    }
+    visitorName=n;
+    try{localStorage.setItem('visitor',n);}catch(e){}
     root.className=root.className.replace(/\s*gated/g,'');
     greetNow();
+  });
+  if(gateName)gateName.addEventListener('input',function(){
+    if(gateErr)gateErr.hidden=true;
+    gateName.removeAttribute('aria-invalid');
   });
 }
 greetNow();
@@ -481,13 +496,13 @@ greetNow();
 </html>"""
 
 
-HEAD_SCRIPT = '<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}if(!localStorage.getItem("visitor"))document.documentElement.className+=" gated";}catch(e){}</script>'
+HEAD_SCRIPT = '<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";}catch(e){}</script>'
 
 FONTS_LINK = '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">'
 
 TOKENS_LIGHT = ':root{--bg:#fdfcfb;--surface:#fff;--muted:#f6f2ef;--ink:#4d3533;--ink-2:rgba(77,53,51,.74);--ink-soft:#6d5f5d;--line:rgba(77,53,51,.13);--accent:#3f7a6b;--accent-soft:rgba(115,168,154,.16);--accent-strong:#2f6455;--shadow:0 1px 2px rgba(77,53,51,.06);--shadow-lift:0 2px 5px rgba(77,53,51,.07),0 9px 10px rgba(77,53,51,.05);--font-display:"Fraunces","Noto Kufi Arabic",Georgia,serif;--font-body:"Inter","IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}'
 
-HEAD_PLAIN = HEAD_SCRIPT.replace('if(!localStorage.getItem("visitor"))document.documentElement.className+=" gated";', '')
+HEAD_PLAIN = HEAD_SCRIPT.replace('var gv=localStorage.getItem("visitor");if(!gv||gv==="guest")document.documentElement.className+=" gated";', '')
 
 TOKENS_DARK = 'html[data-theme="dark"]{--bg:#12100d;--surface:#17140f;--muted:#241e18;--ink:#f4ece2;--ink-2:rgba(244,236,226,.74);--ink-soft:#b4aca4;--line:rgba(244,236,226,.14);--accent:#8cc4b2;--accent-soft:rgba(140,196,178,.15);--accent-strong:#a9d8c9;--shadow:0 1px 2px rgba(0,0,0,.35);--shadow-lift:0 2px 8px rgba(0,0,0,.4);color-scheme:dark}'
 
