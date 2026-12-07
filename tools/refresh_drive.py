@@ -318,7 +318,6 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 .gate-err{margin:0;font-size:12px;font-weight:600;color:#b05046}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
-.gate-hint{margin:0;font-size:11.5px;color:var(--ink-soft)}
 .gate-save{margin:0;font-size:11.5px;color:var(--ink-soft)}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
@@ -353,7 +352,6 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
     </form>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
     <p class="gate-save" data-ar="اسمك هيتسجل عند صاحب الصفحة." data-en="Your name is saved for the site owner.">اسمك هيتسجل عند صاحب الصفحة.</p>
-    <p class="gate-hint" data-ar="شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي." data-en="Just a welcome screen for the look — no password, no real sign-in.">شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي.</p>
   </div>
 </div>
 <header class="bar">
