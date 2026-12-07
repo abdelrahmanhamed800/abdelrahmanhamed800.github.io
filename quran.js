@@ -223,6 +223,7 @@
     var listBox = document.getElementById('quran-list');
     var searchBox = document.getElementById('quran-search');
     var list = document.getElementById('quran-surahs');
+    list.style.gridTemplateColumns = '1fr';
     var noteEl = document.getElementById('quran-note');
     var ctaBtn = document.getElementById('quran-cta-btn');
     var ctaX = document.getElementById('quran-cta-x');
