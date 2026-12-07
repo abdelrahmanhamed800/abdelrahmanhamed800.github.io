@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Clear the app icons so they get rewritten from tools/app_icons.py
+        run: rm -f icon-192.png icon-512.png icon-512-maskable.png apple-touch-icon.png
+
       - name: Rebuild drive.html from the Drive folders
         run: python3 tools/refresh_drive.py
 
