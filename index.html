@@ -400,59 +400,12 @@ html[data-theme="dark"] [data-brand="snapchat"] { --brand: #fffc00; }
     .link:hover .ico, .link:active .ico { transform: none; }
 }
 
-
-/* ---------- quran ---------- */
-.quran {
-    max-width: 980px;
-    margin: 10px auto 0;
-    padding: 0 20px;
-}
-
-.quran[hidden] { display: none; }
-
-.quran-box {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--surface);
-    box-shadow: var(--shadow);
-}
-
-.quran-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink-soft);
-}
-
-.quran-label svg { flex: none; color: var(--accent); }
-
-.quran audio {
-    display: block;
-    width: 100%;
-    height: 40px;
-}
-
-#quran-btn .i-pause { display: none; }
-#quran-btn[aria-expanded="true"] .i-play { display: none; }
-#quran-btn[aria-expanded="true"] .i-pause { display: block; }
-
 </style>
+<link rel="stylesheet" href="quran.css">
 </head>
 <body>
 
 <header class="bar">
-  <button type="button" class="pill" id="quran-btn" aria-expanded="false" aria-controls="quran" data-ar-label="تشغيل أو إخفاء تلاوة سورة الرحمن" data-en-label="Play or hide the recitation of Surat Ar-Rahman" aria-label="تشغيل أو إخفاء تلاوة سورة الرحمن">
-    <svg class="i-play" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M5.6 3.4v9.2L12.4 8 5.6 3.4Z" fill="currentColor"/></svg>
-    <svg class="i-pause" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="4.5" y="3.4" width="2.5" height="9.2" rx="0.7" fill="currentColor"/><rect x="9" y="3.4" width="2.5" height="9.2" rx="0.7" fill="currentColor"/></svg>
-    <span data-ar="القرآن" data-en="Quran">القرآن</span>
-  </button>
   <a class="pill" href="drive.html" style="text-decoration:none" data-ar="ملفات الكورس" data-en="Course files">ملفات الكورس</a>
   <button type="button" class="pill" id="lang" data-ar-label="تغيير لغة الموقع إلى الإنجليزية" data-en-label="Switch the site to Arabic" aria-label="تغيير لغة الموقع إلى الإنجليزية">
     <span data-ar="English" data-en="العربية" lang="en">English</span>
@@ -463,16 +416,6 @@ html[data-theme="dark"] [data-brand="snapchat"] { --brand: #fffc00; }
     <span data-ar="الوضع الليلي" data-en="Dark mode">الوضع الليلي</span>
   </button>
 </header>
-
-<div class="quran" id="quran" hidden>
-  <div class="quran-box">
-    <p class="quran-label">
-      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3.1 6.3h2.5L9.3 3.2v9.6L5.6 9.7H3.1a0.8 0.8 0 0 1-0.8-0.8V7.1a0.8 0.8 0 0 1 0.8-0.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11.5 6a3 3 0 0 1 0 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-      <span data-ar="سورة الرحمن · إسلام صبحي" data-en="Surat Ar-Rahman · Islam Sobhi">سورة الرحمن · إسلام صبحي</span>
-    </p>
-    <audio id="quran-audio" controls preload="none" src="https://cdn.mp3quran.net/audio/islam-sobhi/r1/055.mp3"></audio>
-  </div>
-</div>
 
 <main>
   <section class="hero">
@@ -742,32 +685,6 @@ html[data-theme="dark"] [data-brand="snapchat"] { --brand: #fffc00; }
 })();
 
 </script>
-<script>
-(function () {
-    'use strict';
-
-    var btn = document.getElementById('quran-btn');
-    var panel = document.getElementById('quran');
-    var audio = document.getElementById('quran-audio');
-    if (!btn || !panel || !audio) return;
-
-    function setOpen(open) {
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        panel.hidden = !open;
-        if (open) {
-            var attempt = audio.play();
-            if (attempt && typeof attempt.catch === 'function') {
-                attempt.catch(function () { /* the player's own play button still works */ });
-            }
-        } else {
-            audio.pause();
-        }
-    }
-
-    btn.addEventListener('click', function () {
-        setOpen(btn.getAttribute('aria-expanded') !== 'true');
-    });
-})();
-</script>
+<script src="quran.js" defer></script>
 </body>
     </html>
