@@ -30,11 +30,7 @@ FOLDERS = [
 ]
 
 UA = "Mozilla/5.0 (compatible; course-files-page/1.0)"
-ENTRY_RE = re.compile(
-    r'<div class="flip-entry" id="entry-([A-Za-z0-9_-]+)"(.*?)'
-    r'(?=<div class="flip-entry" id="entry-|</div></div></div></div>\s*$)',
-    re.S,
-)
+ENTRY_START_RE = re.compile(r'<div class="flip-entry" id="entry-([A-Za-z0-9_-]+)"')
 
 
 class FetchError(RuntimeError):
@@ -61,8 +57,11 @@ def parse(body):
     title = re.search(r"<title>(.*?)</title>", body, re.S)
     title = html.unescape(title.group(1)).strip() if title else ""
     out = []
-    for m in ENTRY_RE.finditer(body):
-        eid, blk = m.group(1), m.group(2)
+    starts = list(ENTRY_START_RE.finditer(body))
+    for i, m in enumerate(starts):
+        eid = m.group(1)
+        stop = starts[i + 1].start() if i + 1 < len(starts) else len(body)
+        blk = body[m.end():stop]
         nm = re.search(r'flip-entry-title">(.*?)</div>', blk, re.S)
         name = html.unescape(re.sub(r"<[^>]+>", "", nm.group(1))).strip() if nm else ""
         lm = re.search(r'flip-entry-last-modified"><div>(.*?)</div>', blk, re.S)
@@ -403,7 +402,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
 
   <section class="block note">
     <h2 data-ar="إزاي الصفحة بتتحدّث" data-en="How this page updates">إزاي الصفحة بتتحدّث</h2>
-    <p data-ar="الصفحة دي بتتبني من فولدرات درايف نفسها، والتحديث بيدوي دلوقتي. لو لسه ضفت حاجة حالًا ومش ظاهرة، افتح الفولدر من لينك «افتح في درايف» أو كلّم صاحب الصفحة يحدّث الصفحة." data-en="This page is built from the Drive folders themselves, and it is refreshed by hand for now. If you just added something and it is not here yet, open the folder with “Open in Drive” or ask the page owner to refresh it.">الصفحة دي بتتبني من فولدرات درايف نفسها، والتحديث بيدوي دلوقتي. لو لسه ضفت حاجة حالًا ومش ظاهرة، افتح الفولدر من لينك «افتح في درايف» أو كلّم صاحب الصفحة يحدّث الصفحة.</p>
+    <p data-ar="الصفحة دي بتتبني من فولدرات درايف نفسها، وبتتحدّث تلقائيًا كل ٣٠ دقيقة. لو لسه ضفت حاجة حالًا ومش ظاهرة، استنى نص ساعة أو افتح الفولدر من لينك «افتح في درايف»." data-en="This page is built from the Drive folders themselves, and it refreshes automatically every 30 minutes. If you just added something and it is not here yet, wait half an hour or open the folder with “Open in Drive”.">الصفحة دي بتتبني من فولدرات درايف نفسها، وبتتحدّث تلقائيًا كل ٣٠ دقيقة. لو لسه ضفت حاجة حالًا ومش ظاهرة، استنى نص ساعة أو افتح الفولدر من لينك «افتح في درايف».</p>
   </section>
 </main>
 
@@ -765,7 +764,7 @@ ul.rows li:last-child{border-bottom:0}
 
     <section class="card">
       <span class="label">حالة الصفحة</span>
-      <p class="note">آخر تحديث للصفحة: __AR_DATE__ · __FOLDERS__ فولدر · __FILES__ ملف. التحديث بيدوي دلوقتي: بيتعمل لما صاحب الصفحة يشغّله، ومفيش تحديث تلقائي شغال لسه.</p>
+      <p class="note">آخر تحديث للصفحة: __AR_DATE__ · __FOLDERS__ فولدر · __FILES__ ملف. الصفحة بتتحدّث تلقائيًا كل ٣٠ دقيقة.</p>
       <p class="note">الأسامي بيكتبها الزائر بنفسه؛ القواعد بترفض القصير والمكرر والكلام الفاضي، بس مفيش تحقق حقيقي. اللي بيتخزن: الاسم، وقت أول وآخر ظهور، ومعرّف عشوائي للتاب، ومعرّف عشوائي للمتصفح، والأسماء المرفوضة بتفضل محفوظة — مفيش IP ولا نوع متصفح ولا مكان.</p>
     </section>
   </div>
