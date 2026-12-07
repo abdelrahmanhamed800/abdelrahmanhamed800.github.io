@@ -10,7 +10,11 @@
         39: 'https://archive.org/download/islamsobhiquran/039.mp3',
         40: 'https://archive.org/download/islamsobhiquran/040.mp3',
         45: 'https://archive.org/download/islamsobhiquran/045.mp3',
-        65: 'https://archive.org/download/islamsobhiquran/065.mp3'
+        65: 'https://archive.org/download/islamsobhiquran/065.mp3',
+        // mp3quran's own files for these two are damaged: 109 opens with an artefact
+        // and 112 is cut at the start. These are his other takes, clean from the first word.
+        109: 'https://archive.org/download/islam-sobhi_202203/109-Al-Kafirun.mp3',
+        112: 'https://archive.org/download/islam-sobhi_202203/112-Al-Ikhlas.mp3'
     };
     var STORE = 'quran.state';
     var CTA_HIDDEN = 'quran.cta.hidden';
