@@ -16,7 +16,6 @@
         112: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3'
     };
     var STORE = 'quran.state';
-    var CTA_HIDDEN = 'quran.cta.hidden';
     var DEFAULT_SURAH = 55;
     var MISSING = {};
 
@@ -233,15 +232,6 @@
         '@keyframes quran-spin{to{transform:rotate(360deg)}}';
     document.head.appendChild(style);
 
-    var cta = document.createElement('div');
-    cta.className = 'quran-cta';
-    cta.id = 'quran-cta';
-    cta.hidden = true;
-    cta.innerHTML = '<div class="quran-cta-text"><strong id="quran-cta-title"></strong><span id="quran-cta-sub"></span></div>' +
-        '<button type="button" class="quran-cta-btn" id="quran-cta-btn"></button>' +
-        '<button type="button" class="quran-cta-x" id="quran-cta-x">&times;</button>';
-    document.body.appendChild(cta);
-
     var audio = document.getElementById('quran-audio');
     var nowLabel = document.getElementById('quran-now');
     var pickBtn = document.getElementById('quran-pick');
@@ -250,8 +240,6 @@
     var list = document.getElementById('quran-surahs');
     list.style.gridTemplateColumns = '1fr';
     var noteEl = document.getElementById('quran-note');
-    var ctaBtn = document.getElementById('quran-cta-btn');
-    var ctaX = document.getElementById('quran-cta-x');
     var restored = false;
     var loadingEl = document.getElementById('quran-loading');
     var loadingText = document.getElementById('quran-loading-text');
@@ -292,10 +280,6 @@
         searchBox.setAttribute('aria-label', c.search);
         noteEl.textContent = c.note;
         if (!loadingEl.hidden) loadingText.textContent = c.load;
-        document.getElementById('quran-cta-title').textContent = c.ctaTitle;
-        document.getElementById('quran-cta-sub').textContent = c.ctaSub;
-        ctaBtn.textContent = c.cta;
-        ctaX.setAttribute('aria-label', c.close);
         nowLabel.textContent = c.now(nameOf(state.n));
         markCurrent();
     }
@@ -370,21 +354,8 @@
         }
     }
 
-    function showCta() {
-        var hidden = false;
-        try { hidden = sessionStorage.getItem(CTA_HIDDEN) === '1'; } catch (e) { hidden = false; }
-        if (hidden) return;
-        cta.hidden = false;
-    }
-
-    function hideCta() { cta.hidden = true; }
-
     function play() {
-        var attempt = audio.play();
-        if (attempt && typeof attempt.then === 'function') {
-            attempt.then(function () { hideCta(); }, function () { showCta(); });
-        }
-        return attempt;
+        return audio.play();
     }
 
     pill.addEventListener('click', function () {
@@ -407,16 +378,6 @@
 
     searchBox.addEventListener('input', filter);
 
-    ctaBtn.addEventListener('click', function () {
-        openPanel(true);
-        play();
-    });
-
-    ctaX.addEventListener('click', function () {
-        hideCta();
-        try { sessionStorage.setItem(CTA_HIDDEN, '1'); } catch (e) {}
-    });
-
     audio.addEventListener('loadedmetadata', function () {
         if (!restored && state.t > 1 && isFinite(audio.duration)) {
             try { audio.currentTime = Math.min(state.t, Math.max(0, audio.duration - 1)); } catch (e) {}
@@ -424,7 +385,7 @@
         restored = true;
     });
 
-    audio.addEventListener('play', function () { hideCta(); save(); });
+    audio.addEventListener('play', function () { save(); });
     audio.addEventListener('loadstart', function () { showLoading(); });
     audio.addEventListener('waiting', function () { showLoading(); });
     audio.addEventListener('stalled', function () { showLoading(); });
@@ -463,11 +424,9 @@
     render();
     setSurah(state.n, true);
 
-    /* Try to start on its own. If the browser blocks it, the prompt below is the one tap. */
+    /* Try to start on its own. If the browser blocks it, the header pill is the one tap. */
     var attempt = audio.play();
     if (attempt && typeof attempt.then === 'function') {
-        attempt.then(function () { openPanel(true); hideCta(); }, function () { showCta(); });
-    } else {
-        showCta();
+        attempt.then(function () { openPanel(true); }, function () {});
     }
 })();
