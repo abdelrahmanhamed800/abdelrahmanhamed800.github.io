@@ -286,9 +286,9 @@ footer p{margin:0}
 @keyframes floaty{0%,100%{transform:translateX(-20px)}50%{transform:translateX(20px)}}
 .halo{position:absolute;inset:-12px;border-radius:34px;background:radial-gradient(closest-side,var(--accent-soft),transparent 78%);animation:breathe 3.2s ease-in-out infinite;pointer-events:none}
 @keyframes breathe{0%,100%{opacity:.5;transform:scale(.95)}50%{opacity:1;transform:scale(1.05)}}
-.portrait{position:relative;display:block;width:104px;height:104px;border-radius:26px;object-fit:cover;object-position:50% 46%;background:var(--muted);box-shadow:0 0 0 1px var(--line),var(--shadow-lift);transition:transform .35s cubic-bezier(.22,.61,.36,1),box-shadow .35s ease;-webkit-tap-highlight-color:transparent}
-.portrait:hover{transform:translateY(-3px) scale(1.045) rotate(-1.5deg);box-shadow:0 0 0 1px var(--accent),0 14px 26px -10px var(--accent)}
-.portrait:active{transform:scale(.985);box-shadow:0 0 0 2px var(--accent)}
+.portrait{position:relative;display:block;width:104px;height:104px;border-radius:26px;object-fit:cover;object-position:50% 46%;background:var(--muted);box-shadow:0 0 0 2px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 20%,transparent),0 10px 26px -8px color-mix(in srgb,var(--accent) 55%,transparent),var(--shadow-lift);transition:transform .35s cubic-bezier(.22,.61,.36,1),box-shadow .35s ease;-webkit-tap-highlight-color:transparent}
+.portrait:hover{transform:translateY(-3px) scale(1.045) rotate(-1.5deg);box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 26%,transparent),0 14px 30px -8px color-mix(in srgb,var(--accent) 65%,transparent),var(--shadow-lift)}
+.portrait:active{transform:scale(.985);box-shadow:0 0 0 3px var(--accent),0 0 0 8px color-mix(in srgb,var(--accent) 30%,transparent)}
 .hero-body{min-width:0;width:100%}
 .name{margin:0;font-family:var(--font-display);font-size:clamp(26px,5.5vw,34px);font-weight:600;line-height:1.2;letter-spacing:-.02em}
 .byline{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ink-soft)}
