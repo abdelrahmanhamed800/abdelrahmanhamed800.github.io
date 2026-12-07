@@ -234,10 +234,10 @@
         '<p class="quran-label">' + SPEAKER + '<span id="quran-now"></span></p>' +
         '<button type="button" class="quran-pick" id="quran-pick" aria-expanded="false" aria-controls="quran-list"></button>' +
         '</div>' +
+        '<div class="quran-reciters" id="quran-reciters" role="group"></div>' +
         '<audio id="quran-audio" controls preload="auto"></audio>' +
         '<div class="quran-loading" id="quran-loading" hidden><span class="quran-spin" aria-hidden="true"></span><span id="quran-loading-text"></span></div>' +
         '<div class="quran-list" id="quran-list" hidden>' +
-        '<div class="quran-reciters" id="quran-reciters" role="group"></div>' +
         '<input type="search" id="quran-search" class="quran-search" autocomplete="off" spellcheck="false">' +
         '<ul class="quran-surahs" id="quran-surahs"></ul>' +
         '<p class="quran-note" id="quran-note"></p>' +
