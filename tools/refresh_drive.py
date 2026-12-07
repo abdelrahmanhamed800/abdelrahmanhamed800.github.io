@@ -318,7 +318,7 @@ html[data-theme="dark"] .gate-btn{color:#12100d}
 .gate-err{margin:0;font-size:12px;font-weight:600;color:#b05046}
 html[data-theme="dark"] .gate-err{color:#e08b80}
 .gate-input[aria-invalid="true"]{border-color:#b05046}
-.gate-save{margin:0;font-size:11.5px;color:var(--ink-soft)}
+.saved-note{margin:6px 0 0;font-size:11px;color:var(--ink-soft);opacity:.85}
 .gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
@@ -351,7 +351,6 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
       <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
     </form>
     <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
-    <p class="gate-save" data-ar="اسمك هيتسجل عند صاحب الصفحة." data-en="Your name is saved for the site owner.">اسمك هيتسجل عند صاحب الصفحة.</p>
   </div>
 </div>
 <header class="bar">
@@ -393,6 +392,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
 
 <footer>
   <p><span data-ar="آخر تحديث للصفحة: __AR_DATE__." data-en="Page last updated __EN_DATE__.">آخر تحديث للصفحة: __AR_DATE__.</span></p>
+  <p class="saved-note">الأسماء اللي بتتكتب في شاشة الدخول بتتسجل عند صاحب الصفحة.</p>
   <p class="hello" id="hello" hidden></p>
 </footer>
 <script>(function(){
