@@ -69,6 +69,37 @@
 
 .quran-list[hidden] { display: none; }
 
+.quran-reciters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 10px;
+}
+
+.quran-chip {
+    flex: 1 1 40%;
+    min-height: 34px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--muted);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.quran-chip:hover { color: var(--ink); border-color: var(--ink-2); }
+
+.quran-chip.is-on {
+    background: var(--bg);
+    color: var(--ink);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .quran-search {
     box-sizing: border-box;
     width: 100%;
