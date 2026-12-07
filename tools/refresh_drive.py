@@ -184,10 +184,15 @@ def main():
     if not any(t[0].get("items") for t in trees):
         print("ERROR: every folder came back empty; refusing to rewrite the page", file=sys.stderr)
         return 1
-    page = build(trees, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    page = build(trees, now)
     with open("drive.html", "w", encoding="utf-8") as fh:
         fh.write(page)
+    stats_page = build_stats(trees, now)
+    with open("stats.html", "w", encoding="utf-8") as fh:
+        fh.write(stats_page)
     print("wrote drive.html (%d bytes, %d files)" % (len(page.encode()), sum(count_files(t[0]) for t in trees)))
+    print("wrote stats.html (%d bytes)" % len(stats_page.encode()))
     return 0
 
 
@@ -206,7 +211,7 @@ TEMPLATE = r"""<!doctype html>
 <meta property="og:description" content="كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#fdfcfb">
-<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}if(!sessionStorage.getItem("visitor"))document.documentElement.className+=" gated";}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -293,6 +298,26 @@ footer p{margin:0}
 .name{margin:0;font-family:var(--font-display);font-size:clamp(26px,5.5vw,34px);font-weight:600;line-height:1.2;letter-spacing:-.02em}
 .byline{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ink-soft)}
 .page-title{margin:18px 0 0;font-family:var(--font-display);font-size:clamp(18px,4vw,22px);font-weight:600;color:var(--accent-strong)}
+/* welcome gate: cosmetic only, no password field, nothing is checked */
+.gate{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px;overflow:auto;background:var(--bg);background-image:radial-gradient(circle at 50% 12%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%)}
+html.gated .gate{display:flex}
+html.gated body{overflow:hidden}
+.gate-card{width:100%;max-width:410px;margin:auto;padding:20px 20px 18px;border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:var(--shadow-lift);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.gate-bar{display:flex;gap:8px;align-self:flex-end}
+.gate-bar .pill{min-height:38px;padding:0 12px;font-size:12.5px}
+.gate .portrait-wrap{margin-top:2px}
+.gate-title{margin:0;font-family:var(--font-display);font-size:23px;font-weight:600;line-height:1.25}
+.gate-sub{margin:0;max-width:34ch;font-size:13.5px;color:var(--ink-2)}
+.gate-form{display:flex;gap:8px;width:100%;margin-top:2px}
+.gate-input{flex:1;min-width:0;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--muted);color:var(--ink);font:inherit;font-size:14.5px}
+.gate-input::placeholder{color:var(--ink-soft)}
+.gate-input:focus{outline:2px solid var(--accent);outline-offset:2px;border-color:transparent}
+.gate-btn{flex:none;min-height:46px;padding:0 20px;border:1px solid var(--accent);border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;transition:background .2s ease,border-color .2s ease}
+.gate-btn:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+html[data-theme="dark"] .gate-btn{color:#12100d}
+.gate-hint{margin:0;font-size:11.5px;color:var(--ink-soft)}
+.gate-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 @media (max-width:600px){.hero.profile{gap:14px}}
 /* portrait keeps its float under prefers-reduced-motion: the owner asked for it explicitly */
 @media (prefers-reduced-motion:reduce){.halo{animation:none}.portrait:hover,.portrait:active{transform:none}.portrait-wrap{animation:floaty 3.2s ease-in-out infinite}}
@@ -301,6 +326,30 @@ footer p{margin:0}
 </style>
 </head>
 <body>
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+  <div class="gate-card">
+    <div class="gate-bar">
+      <button type="button" class="pill" id="gate-lang" data-ar-label="تغيير لغة الموقع إلى الإنجليزية" data-en-label="Switch the site to Arabic" aria-label="تغيير لغة الموقع إلى الإنجليزية"><span data-ar="English" data-en="العربية" lang="en">English</span></button>
+      <button type="button" class="pill" id="gate-theme" data-ar-label="تغيير مظهر الموقع" data-en-label="Change how the site looks" aria-label="تغيير مظهر الموقع">
+        <svg class="i-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.1 9.7A5.5 5.5 0 0 1 6.3 2.9 5.5 5.5 0 1 0 13.1 9.7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <svg class="i-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span data-ar="الوضع الليلي" data-en="Dark mode">الوضع الليلي</span>
+      </button>
+    </div>
+    <div class="portrait-wrap">
+      <span class="halo" aria-hidden="true"></span>
+      <img class="portrait" id="gate-portrait" alt="عبدالرحمن حامد" width="104" height="104">
+    </div>
+    <p class="gate-title" id="gate-title" data-ar="أهلاً بيك 👋" data-en="Welcome 👋">أهلاً بيك 👋</p>
+    <p class="gate-sub" data-ar="اكتب اسمك الأول عشان تكمل، أو سيبها فاضية ودوس دخول." data-en="Type your first name to continue, or leave it empty and press continue.">اكتب اسمك الأول عشان تكمل، أو سيبها فاضية ودوس دخول.</p>
+    <form class="gate-form" id="gate-form" autocomplete="off">
+      <label class="gate-sr" for="gate-name" data-ar="اسمك" data-en="Your name">اسمك</label>
+      <input class="gate-input" id="gate-name" type="text" name="visitor" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="اسمك" data-ar-placeholder="اسمك" data-en-placeholder="Your name">
+      <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
+    </form>
+    <p class="gate-hint" data-ar="شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي." data-en="Just a welcome screen for the look — no password, no real sign-in.">شاشة ترحيب للشكل بس — مفيش كلمة سر ولا تسجيل حقيقي.</p>
+  </div>
+</div>
 <header class="bar">
   <a class="pill" href="index.html"><span data-ar="الرئيسية" data-en="Home">الرئيسية</span></a>
   <button type="button" class="pill" id="lang" data-ar-label="تغيير لغة الموقع إلى الإنجليزية" data-en-label="Switch the site to Arabic" aria-label="تغيير لغة الموقع إلى الإنجليزية">
@@ -340,12 +389,15 @@ footer p{margin:0}
 
 <footer>
   <p><span data-ar="آخر تحديث للصفحة: __AR_DATE__." data-en="Page last updated __EN_DATE__.">آخر تحديث للصفحة: __AR_DATE__.</span></p>
+  <p class="hello" id="hello" hidden></p>
 </footer>
 <script>(function(){
 'use strict';
 var root=document.documentElement;
 var themeBtn=document.getElementById('theme'),themeLabel=themeBtn.querySelector('span');
 var langBtn=document.getElementById('lang'),langLabel=langBtn.querySelector('span');
+var gateThemeBtn=document.getElementById('gate-theme'),gateThemeLabel=gateThemeBtn?gateThemeBtn.querySelector('span'):null;
+var visitorName='';
 var metaTheme=document.querySelector('meta[name="theme-color"]');
 var metaDesc=document.querySelector('meta[name="description"]');
 var DESC={ar:'كل فولدرات الكورس على درايف في صفحة واحدة، مقسّمة بالمادة والملفات.',en:'Every course Drive folder in one page, grouped by subject and files.'};
@@ -360,9 +412,194 @@ function applyLang(l){
   document.querySelectorAll('[data-ar-label]').forEach(function(el){
     el.setAttribute('aria-label',el.getAttribute(ar?'data-ar-label':'data-en-label'));
   });
+  document.querySelectorAll('[data-ar-placeholder]').forEach(function(el){
+    var p=el.getAttribute(ar?'data-ar-placeholder':'data-en-placeholder');
+    if(p!==null)el.setAttribute('placeholder',p);
+  });
   langLabel.textContent=ar?'English':'العربية';
   document.title=ar?TITLE.ar:TITLE.en;
   if(metaDesc)metaDesc.setAttribute('content',ar?DESC.ar:DESC.en);
+  try{localStorage.setItem('lang',ar?'ar':'en');}catch(e){}
+  greetNow();
+}
+function applyTheme(t){
+  var dark=t==='dark';
+  if(dark)root.setAttribute('data-theme','dark');else root.removeAttribute('data-theme');
+  themeLabel.textContent=dark?'الوضع النهاري':'الوضع الليلي';
+  if(gateThemeLabel)gateThemeLabel.textContent=dark?'الوضع النهاري':'الوضع الليلي';
+  if(metaTheme)metaTheme.setAttribute('content',dark?'#12100d':'#fdfcfb');
+  try{localStorage.setItem('theme',dark?'dark':'light');}catch(e){}
+}
+var savedTheme=null,savedLang=null;
+try{savedTheme=localStorage.getItem('theme');savedLang=localStorage.getItem('lang');}catch(e){}
+applyTheme(savedTheme==='dark'||(!savedTheme&&root.getAttribute('data-theme')==='dark')?'dark':'light');
+applyLang(savedLang==='en'?'en':'ar');
+themeBtn.addEventListener('click',function(){applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark');});
+langBtn.addEventListener('click',function(){applyLang(root.lang==='en'?'ar':'en');});
+if(gateThemeBtn)gateThemeBtn.addEventListener('click',function(){applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark');});
+var gateLangBtn=document.getElementById('gate-lang');
+if(gateLangBtn)gateLangBtn.addEventListener('click',function(){applyLang(root.lang==='en'?'ar':'en');});
+
+/* welcome gate: cosmetic only, no password field, nothing is checked */
+var gate=document.getElementById('gate'),gateForm=document.getElementById('gate-form'),
+    gateName=document.getElementById('gate-name'),gatePortrait=document.getElementById('gate-portrait'),
+    pagePortrait=document.querySelector('main .portrait'),hello=document.getElementById('hello');
+if(gatePortrait&&pagePortrait)gatePortrait.src=pagePortrait.src;
+function greetNow(){
+  if(!hello)return;
+  var name=(visitorName||'').trim().slice(0,40);
+  if(!name){hello.hidden=true;hello.textContent='';return;}
+  hello.textContent=(root.lang==='en'?'Hi ':'أهلاً يا ')+name+' 👋';
+  hello.hidden=false;
+}
+try{visitorName=sessionStorage.getItem('visitor')||'';}catch(e){}
+if(visitorName==='guest')visitorName='';
+if(gate&&root.className.indexOf('gated')>-1&&gateForm){
+  setTimeout(function(){if(gateName)gateName.focus();},80);
+  gateForm.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    visitorName=gateName?gateName.value.trim().slice(0,40):'';
+    try{sessionStorage.setItem('visitor',visitorName||'guest');}catch(e){}
+    root.className=root.className.replace(/\s*gated/g,'');
+    greetNow();
+  });
+}
+greetNow();
+
+/* silent visit count, read only on the private stats page; nothing shows here */
+(function(){
+  if(!window.fetch)return;
+  var done=false;
+  try{done=!!sessionStorage.getItem('counted');}catch(e){}
+  if(done)return;
+  fetch('https://abacus.jasoncameron.dev/hit/abdelrahmanhamed800.github.io/drive-visits',{cache:'no-store'})
+    .then(function(r){if(r.ok){try{sessionStorage.setItem('counted','1');}catch(e){}}}).catch(function(){});
+})();
+})();
+</script>
+</body>
+</html>"""
+
+
+HEAD_SCRIPT = '<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}if(!sessionStorage.getItem("visitor"))document.documentElement.className+=" gated";}catch(e){}</script>'
+
+FONTS_LINK = '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap" rel="stylesheet">'
+
+TOKENS_LIGHT = ':root{--bg:#fdfcfb;--surface:#fff;--muted:#f6f2ef;--ink:#4d3533;--ink-2:rgba(77,53,51,.74);--ink-soft:#6d5f5d;--line:rgba(77,53,51,.13);--accent:#3f7a6b;--accent-soft:rgba(115,168,154,.16);--accent-strong:#2f6455;--shadow:0 1px 2px rgba(77,53,51,.06);--shadow-lift:0 2px 5px rgba(77,53,51,.07),0 9px 10px rgba(77,53,51,.05);--font-display:"Fraunces","Noto Kufi Arabic",Georgia,serif;--font-body:"Inter","IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}'
+
+HEAD_PLAIN = HEAD_SCRIPT.replace('if(!sessionStorage.getItem("visitor"))document.documentElement.className+=" gated";', '')
+
+TOKENS_DARK = 'html[data-theme="dark"]{--bg:#12100d;--surface:#17140f;--muted:#241e18;--ink:#f4ece2;--ink-2:rgba(244,236,226,.74);--ink-soft:#b4aca4;--line:rgba(244,236,226,.14);--accent:#8cc4b2;--accent-soft:rgba(140,196,178,.15);--accent-strong:#a9d8c9;--shadow:0 1px 2px rgba(0,0,0,.35);--shadow-lift:0 2px 8px rgba(0,0,0,.4);color-scheme:dark}'
+
+STATS_TEMPLATE = r"""<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>إحصائيات الصفحة — عبدالرحمن حامد</title>
+<meta name="theme-color" content="#fdfcfb">
+__HEAD__
+__FONTS__
+<style>__LIGHT__
+__DARK__
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.bar{max-width:820px;margin:0 auto;padding:18px 20px 0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.pill:hover{background:var(--muted)}
+.i-sun{display:none}
+html[data-theme="dark"] .i-sun{display:block}
+html[data-theme="dark"] .i-moon{display:none}
+main{max-width:820px;margin:0 auto;padding:26px 20px 0}
+h1{margin:0;font-family:var(--font-display);font-size:clamp(26px,6vw,34px);font-weight:600;letter-spacing:-.02em}
+.sub{margin:10px 0 0;max-width:62ch;color:var(--ink-2);font-size:14.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:22px}
+.card{padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px}
+.label{font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+.num{font-family:var(--font-display);font-size:34px;font-weight:600;line-height:1.15;color:var(--accent-strong);font-variant-numeric:tabular-nums}
+.num.small{font-size:19px}
+.num.na{font-size:17px;color:var(--ink-soft)}
+.note{font-size:12px;color:var(--ink-soft);line-height:1.6}
+.wide{margin-top:14px}
+.wide p{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
+footer{max-width:820px;margin:22px auto 0;padding:16px 20px 40px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)}
+footer p{margin:0}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button type="button" class="pill" id="lang" data-ar-label="تغيير لغة الصفحة إلى الإنجليزية" data-en-label="Switch this page to Arabic" aria-label="تغيير لغة الصفحة إلى الإنجليزية"><span data-ar="English" data-en="العربية" lang="en">English</span></button>
+  <button type="button" class="pill" id="theme" data-ar-label="تغيير مظهر الصفحة" data-en-label="Change how this page looks" aria-label="تغيير مظهر الصفحة">
+    <svg class="i-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.1 9.7A5.5 5.5 0 0 1 6.3 2.9 5.5 5.5 0 1 0 13.1 9.7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <svg class="i-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <span data-ar="الوضع الليلي" data-en="Dark mode">الوضع الليلي</span>
+  </button>
+</header>
+
+<main>
+  <h1 data-ar="إحصائيات الصفحة" data-en="Page stats">إحصائيات الصفحة</h1>
+  <p class="sub" data-ar="الصفحة دي ليك لوحدك. مش متوصّلة من أي حاجة في الموقع، ومكتوب عليها إن محركات البحث متعرفهاش." data-en="This page is for you. Nothing on the site links to it, and search engines are told not to index it.">الصفحة دي ليك لوحدك. مش متوصّلة من أي حاجة في الموقع، ومكتوب عليها إن محركات البحث متعرفهاش.</p>
+
+  <div class="grid">
+    <section class="card">
+      <span class="label" data-ar="زيارات صفحة الملفات" data-en="Course files page visits">زيارات صفحة الملفات</span>
+      <span class="num na" id="visits" data-ar="…" data-en="…">…</span>
+      <span class="note" id="visits-note" data-ar="بتتزاد مرة واحدة لكل جلسة متصفح." data-en="Counted once per browser session.">بتتزاد مرة واحدة لكل جلسة متصفح.</span>
+    </section>
+    <section class="card">
+      <span class="label" data-ar="متصل الآن" data-en="Online now">متصل الآن</span>
+      <span class="num na" data-ar="مش متاح" data-en="Not available">مش متاح</span>
+      <span class="note" data-ar="محتاج سيرفر أو خدمة بتتابع الزوار لحظة بلحظة، واستضافة GitHub الثابتة مفيهاش حاجة زي كده." data-en="Needs a server or a live-presence service; static GitHub Pages has neither.">محتاج سيرفر أو خدمة بتتابع الزوار لحظة بلحظة، واستضافة GitHub الثابتة مفيهاش حاجة زي كده.</span>
+    </section>
+    <section class="card">
+      <span class="label" data-ar="الملفات" data-en="Files">الملفات</span>
+      <span class="num">__FILES__</span>
+      <span class="note"><span data-ar="في __FOLDERS__ فولدر" data-en="across __FOLDERS__ folders">في __FOLDERS__ فولدر</span></span>
+    </section>
+    <section class="card">
+      <span class="label" data-ar="آخر تحديث للصفحة" data-en="Page last updated">آخر تحديث للصفحة</span>
+      <span class="num small" data-ar="__AR_DATE__" data-en="__EN_DATE__">__AR_DATE__</span>
+      <span class="note" data-ar="التحديث التلقائي كل ٦ ساعات." data-en="Refreshed automatically every 6 hours.">التحديث التلقائي كل ٦ ساعات.</span>
+    </section>
+  </div>
+
+  <section class="card wide">
+    <span class="label" data-ar="الرقم ده بيعد إيه بالظبط" data-en="What the number counts">الرقم ده بيعد إيه بالظبط</span>
+    <p data-ar="كل مرة حد يفتح صفحة الملفات، المتصفح بيبعت طلب زيادة للعداد مرة واحدة في الجلسة. يعني الرقم بيقرب من عدد الزيارات، بس مش دقيق: نفس الشخص لو فتح من متصفح تاني أو بعد ما الجلسة تقفل بيتحسب تاني، والعداد مش بيعرف يفرّق بين زائر حقيقي وبوت، وأي حد يقدر يزوّده لو عايز. الخدمة اللي بتعد مجانية ومش مضمونة إنها تفضل شغالة." data-en="Each time someone opens the course files page, their browser adds one to the counter, once per session. So the number is close to the number of visits, but not exact: the same person opening it from another browser, or after their session ends, counts again; it cannot tell a real visitor from a bot; and anyone can inflate it. The counting service is free and not guaranteed to stay up.">كل مرة حد يفتح صفحة الملفات، المتصفح بيبعت طلب زيادة للعداد مرة واحدة في الجلسة. يعني الرقم بيقرب من عدد الزيارات، بس مش دقيق: نفس الشخص لو فتح من متصفح تاني أو بعد ما الجلسة تقفل بيتحسب تاني، والعداد مش بيعرف يفرّق بين زائر حقيقي وبوت، وأي حد يقدر يزوّده لو عايز. الخدمة اللي بتعد مجانية ومش مضمونة إنها تفضل شغالة.</p>
+  </section>
+
+  <section class="card wide">
+    <span class="label" data-ar="الخصوصية" data-en="Privacy">الخصوصية</span>
+    <p data-ar="الصفحة دي مخفية بالرابط بس، مش محمية بتسجيل دخول. أي حد يعرف العنوان ده يقدر يفتحها ويشوف الأرقام. الحماية الحقيقية محتاجة تسجيل دخول من سيرفر، واستضافة GitHub الثابتة مش بتوفر حاجة زي كده." data-en="This page is hidden by its URL only, not protected by a login. Anyone who knows the address can open it and see the numbers. Real protection needs a login handled by a server, and static GitHub Pages does not offer that.">الصفحة دي مخفية بالرابط بس، مش محمية بتسجيل دخول. أي حد يعرف العنوان ده يقدر يفتحها ويشوف الأرقام. الحماية الحقيقية محتاجة تسجيل دخول من سيرفر، واستضافة GitHub الثابتة مش بتوفر حاجة زي كده.</p>
+  </section>
+</main>
+
+<footer>
+  <p data-ar="إحصائيات صفحة ملفات الكورس — عبدالرحمن حامد" data-en="Course files page stats — Abdelrahman Hamed">إحصائيات صفحة ملفات الكورس — عبدالرحمن حامد</p>
+</footer>
+
+<script>(function(){
+'use strict';
+var root=document.documentElement;
+var themeBtn=document.getElementById('theme'),themeLabel=themeBtn.querySelector('span');
+var langBtn=document.getElementById('lang'),langLabel=langBtn.querySelector('span');
+var metaTheme=document.querySelector('meta[name="theme-color"]');
+var TITLE={ar:'إحصائيات الصفحة — عبدالرحمن حامد',en:'Page stats — Abdelrahman Hamed'};
+function applyLang(l){
+  var ar=l!=='en';
+  root.lang=ar?'ar':'en';root.dir=ar?'rtl':'ltr';
+  document.querySelectorAll('[data-ar]').forEach(function(el){
+    var v=el.getAttribute(ar?'data-ar':'data-en');
+    if(v!==null)el.textContent=v;
+  });
+  document.querySelectorAll('[data-ar-label]').forEach(function(el){
+    el.setAttribute('aria-label',el.getAttribute(ar?'data-ar-label':'data-en-label'));
+  });
+  langLabel.textContent=ar?'English':'العربية';
+  document.title=ar?TITLE.ar:TITLE.en;
   try{localStorage.setItem('lang',ar?'ar':'en');}catch(e){}
 }
 function applyTheme(t){
@@ -378,10 +615,44 @@ applyTheme(savedTheme==='dark'||(!savedTheme&&root.getAttribute('data-theme')===
 applyLang(savedLang==='en'?'en':'ar');
 themeBtn.addEventListener('click',function(){applyTheme(root.getAttribute('data-theme')==='dark'?'light':'dark');});
 langBtn.addEventListener('click',function(){applyLang(root.lang==='en'?'ar':'en');});
+var out=document.getElementById('visits'),outNote=document.getElementById('visits-note');
+function fail(){
+  if(!outNote)return;
+  var ar=root.lang!=='en';
+  outNote.setAttribute('data-ar','مش قادر أقرا العداد دلوقتي.');
+  outNote.setAttribute('data-en','Could not read the counter right now.');
+  outNote.textContent=ar?'مش قادر أقرا العداد دلوقتي.':'Could not read the counter right now.';
+}
+if(out&&window.fetch){
+  fetch('https://abacus.jasoncameron.dev/get/abdelrahmanhamed800.github.io/drive-visits',{cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(d&&typeof d.value==='number'&&isFinite(d.value)){
+        out.textContent=d.value.toLocaleString('en-US');
+        out.classList.remove('na');
+      }else{fail();}
+    }).catch(fail);
+}
 })();
 </script>
 </body>
 </html>"""
+
+
+def build_stats(trees, now):
+    total = sum(count_files(t[0]) for t in trees)
+    ar_date = "%d %s %d" % (now.day, AR_MONTHS[now.month - 1], now.year)
+    en_date = "%d %s %d" % (now.day, EN_MONTHS[now.month - 1], now.year)
+    page = STATS_TEMPLATE
+    page = page.replace("__HEAD__", HEAD_PLAIN)
+    page = page.replace("__FONTS__", FONTS_LINK)
+    page = page.replace("__LIGHT__", TOKENS_LIGHT)
+    page = page.replace("__DARK__", TOKENS_DARK)
+    page = page.replace("__FOLDERS__", str(len(trees)))
+    page = page.replace("__FILES__", str(total))
+    page = page.replace("__AR_DATE__", ar_date)
+    page = page.replace("__EN_DATE__", en_date)
+    return page
 
 
 if __name__ == "__main__":
