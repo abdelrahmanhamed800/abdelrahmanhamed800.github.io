@@ -3,18 +3,17 @@
     'use strict';
 
     var BASE = 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/';
-    // The five surahs mp3quran never published for him. Same recordings, from the
-    // complete 114-surah collection (islamsobhiquran) mirrored on archive.org.
+    // mp3quran's set for him is missing five surahs and its 109/112 files are damaged
+    // (109 has an artefact in the first seconds, 112 is cut before the first word).
+    // These are his recordings from way2quran's Islam Sobhi page: full surahs with his basmala.
     var ALT = {
-        37: 'https://archive.org/download/islamsobhiquran/037.mp3',
-        39: 'https://archive.org/download/islamsobhiquran/039.mp3',
-        40: 'https://archive.org/download/islamsobhiquran/040.mp3',
-        45: 'https://archive.org/download/islamsobhiquran/045.mp3',
-        65: 'https://archive.org/download/islamsobhiquran/065.mp3',
-        // mp3quran's own files for these two are damaged: 109 opens with an artefact
-        // and 112 is cut at the start. These are his other takes, clean from the first word.
-        109: 'https://archive.org/download/islam-sobhi_202203/109-Al-Kafirun.mp3',
-        112: 'https://archive.org/download/islam-sobhi_202203/112-Al-Ikhlas.mp3'
+        37: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/037.mp3',
+        39: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/039.mp3',
+        40: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/040.mp3',
+        45: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/045.mp3',
+        65: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/065.mp3',
+        109: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/109.mp3',
+        112: 'https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3'
     };
     var STORE = 'quran.state';
     var CTA_HIDDEN = 'quran.cta.hidden';
