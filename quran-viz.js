@@ -168,6 +168,20 @@
         return new Float32Array(out);
     }
 
+    function particleBuffer(count) {
+        var out = new Float32Array(count * 4);
+        for (var i = 0; i < count; i++) {
+            var u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+            var s = Math.sqrt(1 - u * u);
+            var r = Math.pow(Math.random(), 0.55);
+            out[i * 4] = Math.cos(th) * s * r * 0.62;
+            out[i * 4 + 1] = u * r * 0.80 - 0.15;
+            out[i * 4 + 2] = Math.sin(th) * s * r * 0.62;
+            out[i * 4 + 3] = Math.random();
+        }
+        return out;
+    }
+
     function starBuffer(count) {
         var out = new Float32Array(count * 4);
         for (var i = 0; i < count; i++) {
@@ -323,9 +337,8 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(9, 240, 0.56, 0.15, 2, 3);
-        var coreSeed = new Float32Array(coreData.length / 3);
-        for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
+        var coreData = particleBuffer(120);
+        var coreCount = coreData.length / 4;
         var starData = starBuffer(340);
 
         function buf(data) {
@@ -337,7 +350,6 @@
         var bFaces = buf(faceData);
         var bEdges = buf(edgeData);
         var bCore = buf(coreData);
-        var bCoreSeed = buf(coreSeed);
         var bStars = buf(starData);
         var bQuad = buf(new Float32Array([-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1]));
 
@@ -522,47 +534,31 @@
             gl.vertexAttribPointer(u.face.aBary, 3, gl.FLOAT, false, 36, 24);
             gl.drawArrays(gl.TRIANGLES, 0, faceData.length / 9);
 
-            /* bright facet edges */
+            /* glowing particles drifting inside the gem */
+            translate(t1, 0, 0.475 + bob, 0);
+            rotY(t2, t * 0.22);
+            mul(t3, t1, t2);
+            rotX(t2, 0.14 + Math.sin(t * 0.23) * 0.05);
+            mul(t1, t3, t2);
+            scaleM(t3, sc, sc, sc);
+            mul(model, t1, t3);
+            mul(mvp, vp, model);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
             gl.useProgram(pLine);
             gl.uniformMatrix4fv(u.line.mvp, false, mvp);
             gl.uniformMatrix4fv(u.line.model, false, model);
             gl.uniform1f(u.line.time, t);
             gl.uniform1f(u.line.amp, amp);
-            gl.uniform1f(u.line.disp, 0);
-            gl.uniform1f(u.line.size, 1);
-            gl.uniform3fv(u.line.color, [0.88, 0.80, 1.0]);
-            gl.uniform1f(u.line.alpha, 0.85);
-            gl.bindBuffer(gl.ARRAY_BUFFER, bEdges);
-            gl.enableVertexAttribArray(u.line.aPos);
-            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 12, 0);
-            gl.disableVertexAttribArray(u.line.aSeed);
-            gl.vertexAttrib1f(u.line.aSeed, 0.5);
-            gl.drawArrays(gl.LINES, 0, edgeData.length / 3);
-
-            /* glowing knot inside */
-            translate(t1, 0, 0.40 + bob, 0);
-            rotY(t2, -t * 0.45);
-            mul(t3, t1, t2);
-            rotX(t2, t * 0.28 + 0.35);
-            mul(t1, t3, t2);
-            var cs = 1.0 + amp * 0.20;
-            scaleM(t3, cs, cs * 0.74, cs);
-            mul(model, t1, t3);
-            mul(mvp, vp, model);
-            gl.uniformMatrix4fv(u.line.mvp, false, mvp);
-            gl.uniformMatrix4fv(u.line.model, false, model);
-            gl.uniform1f(u.line.disp, 0.035 + amp * 0.10);
-            gl.uniform1f(u.line.amp, amp);
+            gl.uniform1f(u.line.disp, 0.05 + amp * 0.14);
+            gl.uniform1f(u.line.size, 30.0 + amp * 10.0);
             gl.uniform3fv(u.line.color, CORE);
-            gl.uniform1f(u.line.alpha, 1.0);
+            gl.uniform1f(u.line.alpha, 0.95);
             gl.bindBuffer(gl.ARRAY_BUFFER, bCore);
             gl.enableVertexAttribArray(u.line.aPos);
-            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 12, 0);
-            gl.bindBuffer(gl.ARRAY_BUFFER, bCoreSeed);
+            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.line.aSeed);
-            gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 4, 0);
-            gl.drawArrays(gl.LINES, 0, coreData.length / 3);
+            gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 16, 12);
+            gl.drawArrays(gl.POINTS, 0, coreCount);
 
             /* bloom burning out through the shell */
             gl.useProgram(pGlow);
