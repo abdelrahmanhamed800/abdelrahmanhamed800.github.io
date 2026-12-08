@@ -229,18 +229,20 @@
     panel.className = 'quran';
     panel.id = 'quran';
     panel.hidden = true;
-    panel.innerHTML = '<div class="quran-box">' +
+    panel.innerHTML = '<div class="quran-stage" id="quran-stage">' +
+        '<canvas class="quran-viz" id="quran-viz" aria-hidden="true"></canvas>' +
+        '<div class="quran-glass" id="quran-glass">' +
         '<div class="quran-top">' +
         '<p class="quran-label">' + SPEAKER + '<span id="quran-now"></span></p>' +
         '<button type="button" class="quran-pick" id="quran-pick" aria-expanded="false" aria-controls="quran-list"></button>' +
         '</div>' +
         '<div class="quran-reciters" id="quran-reciters" role="group"></div>' +
-        '<audio id="quran-audio" controls preload="auto"></audio>' +
         '<div class="quran-loading" id="quran-loading" hidden><span class="quran-spin" aria-hidden="true"></span><span id="quran-loading-text"></span></div>' +
         '<div class="quran-list" id="quran-list" hidden>' +
         '<input type="search" id="quran-search" class="quran-search" autocomplete="off" spellcheck="false">' +
         '<ul class="quran-surahs" id="quran-surahs"></ul>' +
         '<p class="quran-note" id="quran-note"></p>' +
+        '</div>' +
         '</div>' +
         '</div>';
     header.parentNode.insertBefore(panel, header.nextSibling);
@@ -252,8 +254,14 @@
         '.quran-spin{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:quran-spin .8s linear infinite}' +
         '@keyframes quran-spin{to{transform:rotate(360deg)}}';
     document.head.appendChild(style);
+    var style2 = document.createElement('style');
+    style2.id = 'quran-stage-style';
+    style2.textContent = '.quran{max-width:980px;margin:12px auto 0;padding:0 20px}.quran[hidden]{display:none}.quran-stage{position:relative;overflow:hidden;border-radius:24px;min-height:430px;background:radial-gradient(115% 85% at 50% 16%,rgba(86,54,164,.55) 0%,rgba(42,26,84,.34) 44%,rgba(8,6,16,0) 74%),radial-gradient(140% 120% at 50% 120%,rgba(22,12,44,.92),rgba(6,4,12,1));border:1px solid rgba(150,120,255,.22);box-shadow:0 26px 70px -30px rgba(90,50,180,.8),inset 0 1px 0 rgba(255,255,255,.06);--ink:#f2ecff;--ink-2:rgba(242,236,255,.78);--ink-soft:#b9acd9;--surface:rgba(255,255,255,.08);--muted:rgba(255,255,255,.05);--line:rgba(178,150,255,.24);--accent:#a78bfa;--accent-soft:rgba(167,139,250,.22);--accent-strong:#c9b6ff;color:var(--ink)}.quran-viz{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}.quran-glass{position:absolute;left:14px;right:14px;bottom:14px;z-index:2;display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border-radius:18px;background:linear-gradient(180deg,rgba(52,34,92,.72),rgba(22,14,40,.86));border:1px solid rgba(190,165,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 40px -18px rgba(0,0,0,.85);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);transform:perspective(1100px) rotateX(7deg);transform-origin:50% 100%}.quran-glass audio{width:100%;height:38px;color-scheme:dark;border-radius:999px}.quran-stage .quran-pick{background:rgba(255,255,255,.08);border-color:rgba(190,165,255,.3);color:var(--ink)}.quran-stage .quran-chip{background:rgba(255,255,255,.06);border-color:rgba(190,165,255,.22);color:var(--ink)}.quran-stage .quran-chip.is-on{background:rgba(167,139,250,.2);border-color:rgba(167,139,250,.75);color:#fff;box-shadow:inset 0 0 0 1px rgba(167,139,250,.5),0 0 18px rgba(140,90,255,.35)}.quran-stage .quran-label{color:#cfc2f0}.quran-stage .quran-label svg{color:#b9a3ff}.quran-list{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(56vh,360px);overflow:auto;padding:10px;border-radius:16px;background:linear-gradient(180deg,rgba(44,28,82,.95),rgba(18,12,34,.97));border:1px solid rgba(190,165,255,.3);box-shadow:0 24px 60px -20px rgba(0,0,0,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transform:perspective(1100px) rotateX(-7deg);transform-origin:50% 100%}.quran-list[hidden]{display:none}.quran-search{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid rgba(190,165,255,.28);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:13px}.quran-search::placeholder{color:#a99cc9}.quran-surahs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}.quran-surahs li{list-style:none}.quran-surahs button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:start;cursor:pointer}.quran-surahs button:hover{background:rgba(255,255,255,.07)}.quran-surahs button[aria-current="true"]{background:rgba(167,139,250,.2);border-color:rgba(167,139,250,.55)}.quran-num{opacity:.6;font-variant-numeric:tabular-nums}.quran-note{color:#b9acd9}.quran-stage.no-viz::after{content:"";position:absolute;left:50%;top:34%;width:min(58%,300px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(196,181,253,.95),rgba(139,92,246,.55) 42%,rgba(76,29,149,0) 70%);filter:blur(2px);animation:qviz-breathe 6s ease-in-out infinite}@keyframes qviz-breathe{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}@media (max-width:560px){.quran{padding:0 14px}.quran-stage{min-height:380px;border-radius:20px}.quran-glass{left:8px;right:8px;bottom:8px;padding:10px 10px 12px;transform:perspective(900px) rotateX(6deg)}.quran-list{transform:perspective(900px) rotateX(-6deg);max-height:min(50vh,300px)}}@media (prefers-reduced-motion:reduce){.quran-stage.no-viz::after{animation:none}}';
+    document.head.appendChild(style2);
 
-    var audio = document.getElementById('quran-audio');
+    var glass = document.getElementById('quran-glass');
+    var canvas = document.getElementById('quran-viz');
+    var audio = null, audioCors = null, analyser = null, actx = null;
     var nowLabel = document.getElementById('quran-now');
     var pickBtn = document.getElementById('quran-pick');
     var listBox = document.getElementById('quran-list');
@@ -391,7 +399,9 @@
     function setSurah(n, keepTime) {
         state.n = n;
         state.t = keepTime ? state.t : 0;
-        audio.src = srcFor(n);
+        var url = srcFor(n);
+        mountAudio(corsFor(url));
+        audio.src = url;
         if (!keepTime) { try { audio.currentTime = 0; } catch (e) {} }
         nowLabel.textContent = copy().now(nameOf(n), reciterName());
         markCurrent();
@@ -413,6 +423,7 @@
             listBox.hidden = true;
             pickBtn.setAttribute('aria-expanded', 'false');
         }
+        if (viz) { if (open) { viz.show(); } else { viz.hide(); } }
     }
 
     function play() {
@@ -439,37 +450,47 @@
 
     searchBox.addEventListener('input', filter);
 
-    audio.addEventListener('loadedmetadata', function () {
-        if (!restored && state.t > 1 && isFinite(audio.duration)) {
-            try { audio.currentTime = Math.min(state.t, Math.max(0, audio.duration - 1)); } catch (e) {}
-        }
-        restored = true;
-    });
-
-    audio.addEventListener('play', function () { save(); });
-    audio.addEventListener('loadstart', function () { showLoading(); });
-    audio.addEventListener('waiting', function () { showLoading(); });
-    audio.addEventListener('stalled', function () { showLoading(); });
-    audio.addEventListener('canplay', function () { hideLoading(); });
-    audio.addEventListener('playing', function () { hideLoading(); });
-    audio.addEventListener('error', function () { showLoading(copy().loadErr); });
-    audio.addEventListener('pause', save);
-    audio.addEventListener('ended', function () {
-        for (var i = 0; i < ALL.length; i++) {
-            if (ALL[i][0] === state.n) {
-                for (var j = i + 1; j < ALL.length; j++) {
-                    if (!MISSING[ALL[j][0]]) { setSurah(ALL[j][0], false); play(); return; }
-                }
-                return;
+    function bindAudio(el) {
+        el.addEventListener('loadedmetadata', function () {
+            if (!restored && state.t > 1 && isFinite(el.duration)) {
+                try { el.currentTime = Math.min(state.t, Math.max(0, el.duration - 1)); } catch (e) {}
             }
-        }
-    });
+            restored = true;
+        });
 
-    var lastSave = 0;
-    audio.addEventListener('timeupdate', function () {
-        var now = Date.now();
-        if (now - lastSave > 2000) { lastSave = now; save(); }
-    });
+        el.addEventListener('play', function () {
+            save();
+            resumeAudio();
+            if (viz) viz.setPlaying(true);
+        });
+        el.addEventListener('loadstart', function () { showLoading(); });
+        el.addEventListener('waiting', function () { showLoading(); });
+        el.addEventListener('stalled', function () { showLoading(); });
+        el.addEventListener('canplay', function () { hideLoading(); });
+        el.addEventListener('playing', function () { hideLoading(); });
+        el.addEventListener('error', function () { showLoading(copy().loadErr); });
+        el.addEventListener('pause', function () {
+            save();
+            if (viz) viz.setPlaying(false);
+        });
+        el.addEventListener('ended', function () {
+            if (viz) viz.setPlaying(false);
+            for (var i = 0; i < ALL.length; i++) {
+                if (ALL[i][0] === state.n) {
+                    for (var j = i + 1; j < ALL.length; j++) {
+                        if (!MISSING[ALL[j][0]]) { setSurah(ALL[j][0], false); play(); return; }
+                    }
+                    return;
+                }
+            }
+        });
+
+        var lastSave = 0;
+        el.addEventListener('timeupdate', function () {
+            var now = Date.now();
+            if (now - lastSave > 2000) { lastSave = now; save(); }
+        });
+    }
 
     window.addEventListener('pagehide', save);
     window.addEventListener('beforeunload', save);
@@ -481,10 +502,83 @@
         }).observe(doc, { attributes: true, attributeFilter: ['lang'] });
     }
 
+    /* ---------- audio graph (CORS-aware) + visualiser ---------- */
+    var viz = null, vizTried = false;
+
+    function corsFor(url) {
+        try {
+            var a = document.createElement('a');
+            a.href = url;
+            var host = a.hostname;
+            if (host === location.hostname) return true;
+            return /(^|\.)way2quran\.com$/.test(host) || /(^|\.)mp3quran\.net$/.test(host);
+        } catch (e) { return false; }
+    }
+
+    function resumeAudio() {
+        if (actx && actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+    }
+
+    function attachAnalyser(el) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try {
+            if (!actx) {
+                actx = new AC();
+                analyser = actx.createAnalyser();
+                analyser.fftSize = 512;
+                analyser.smoothingTimeConstant = 0.78;
+                analyser.connect(actx.destination);
+            }
+            var node = actx.createMediaElementSource(el);
+            node.connect(analyser);
+            if (viz) viz.setAnalyser(analyser);
+        } catch (e) { analyser = null; }
+    }
+
+    function mountAudio(useCors) {
+        if (audio && audioCors === useCors) return;
+        var el = document.createElement('audio');
+        el.id = 'quran-audio';
+        el.controls = true;
+        el.preload = 'auto';
+        el.setAttribute('playsinline', '');
+        if (useCors) el.crossOrigin = 'anonymous';
+        if (audio && audio.parentNode) { audio.parentNode.replaceChild(el, audio); }
+        else { glass.insertBefore(el, loadingEl); }
+        bindAudio(el);
+        audio = el;
+        audioCors = useCors;
+        restored = false;
+        if (useCors) attachAnalyser(el);
+    }
+
+    function bootViz() {
+        if (viz || vizTried) return;
+        vizTried = true;
+        if (!canvas || !window.QuranViz) { panel.classList.add('no-viz'); return; }
+        try { viz = window.QuranViz.create(canvas); } catch (e) { viz = null; }
+        if (!viz) { panel.classList.add('no-viz'); return; }
+        if (analyser) viz.setAnalyser(analyser);
+        if (panel.hidden) viz.hide(); else viz.show();
+        if (audio) viz.setPlaying(!audio.paused);
+    }
+
+    function loadViz() {
+        if (window.QuranViz) { bootViz(); return; }
+        var tag = document.createElement('script');
+        tag.src = 'quran-viz.js?v=1';
+        tag.async = true;
+        tag.onload = bootViz;
+        tag.onerror = function () { panel.classList.add('no-viz'); };
+        document.head.appendChild(tag);
+    }
+
     buildReciters();
     buildList();
     render();
     setSurah(state.n, true);
+    loadViz();
 
     /* Try to start on its own. If the browser blocks it, the header pill is the one tap. */
     var attempt = audio.play();
