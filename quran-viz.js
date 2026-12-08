@@ -152,7 +152,7 @@
             var s = Math.sqrt(1 - u * u);
             out[i * 4] = Math.cos(th) * s * r;
             out[i * 4 + 1] = u * r * 0.8;
-            out[i * 4 + 2] = -3 - Math.abs(Math.sin(th) * s * r) * 0.6;
+            out[i * 4 + 2] = -7 - Math.abs(Math.sin(th) * s * r) * 4;
             out[i * 4 + 3] = Math.random();
         }
         return out;
@@ -165,10 +165,10 @@
         'uniform mat4 uMVP;' +
         'uniform mat4 uModel;' +
         'uniform float uTime;' +
-        'uniform float uAmp;' +
+        'uniform mediump float uAmp;' +
         'uniform float uDisp;' +
         'uniform float uSize;' +
-        'varying float vFade;' +
+        'varying mediump float vFade;' +
         'void main(){' +
         '  vec3 p = aPos;' +
         '  if (uDisp > 0.0) {' +
@@ -186,8 +186,8 @@
         'precision mediump float;' +
         'uniform vec3 uColor;' +
         'uniform float uAlpha;' +
-        'uniform float uAmp;' +
-        'varying float vFade;' +
+        'uniform mediump float uAmp;' +
+        'varying mediump float vFade;' +
         'void main(){' +
         '  float a = uAlpha * vFade * (0.6 + 1.1 * uAmp);' +
         '  gl_FragColor = vec4(uColor, a);' +
@@ -199,8 +199,8 @@
         'uniform mat4 uMVP;' +
         'uniform mat4 uModel;' +
         'uniform mat3 uN3;' +
-        'varying vec3 vN;' +
-        'varying vec3 vV;' +
+        'varying mediump vec3 vN;' +
+        'varying mediump vec3 vV;' +
         'void main(){' +
         '  vec4 wp = uModel * vec4(aPos, 1.0);' +
         '  vN = uN3 * aNor;' +
@@ -210,31 +210,33 @@
 
     var FS_FACE =
         'precision mediump float;' +
-        'varying vec3 vN;' +
-        'varying vec3 vV;' +
-        'uniform float uAmp;' +
+        'varying mediump vec3 vN;' +
+        'varying mediump vec3 vV;' +
+        'uniform mediump float uAmp;' +
         'uniform vec3 uBase;' +
         'uniform vec3 uEdge;' +
         'void main(){' +
         '  vec3 n = normalize(vN);' +
         '  vec3 v = normalize(vV);' +
         '  float f = pow(1.0 - abs(dot(n, v)), 2.2);' +
-        '  float e = smoothstep(0.30, 1.0, f);' +
-        '  vec3 c = mix(uBase, uEdge, e);' +
-        '  float a = 0.05 + e * 0.42 + uAmp * 0.06;' +
-        '  gl_FragColor = vec4(c * (0.85 + 1.15 * e + uAmp * 0.9), a);' +
+        '  float e = smoothstep(0.20, 1.0, f);' +
+        '  float l = max(0.0, dot(n, normalize(vec3(0.35, 0.75, 0.62))));' +
+        '  float l2 = max(0.0, dot(n, normalize(vec3(-0.6, -0.3, 0.5))));' +
+        '  vec3 c = mix(uBase, uEdge, e * 0.85);' +
+        '  float a = 0.26 + e * 0.44 + l * 0.22 + uAmp * 0.10;' +
+        '  gl_FragColor = vec4(c * (0.45 + 0.85 * l + 0.25 * l2 + 1.2 * e + uAmp * 0.9), a);' +
         '}';
 
     var VS_GLOW =
         'attribute vec2 aPos;' +
         'attribute vec2 aUv;' +
         'uniform mat4 uMVP;' +
-        'varying vec2 vUv;' +
+        'varying mediump vec2 vUv;' +
         'void main(){ vUv = aUv; gl_Position = uMVP * vec4(aPos, 0.0, 1.0); }';
 
     var FS_GLOW =
         'precision mediump float;' +
-        'varying vec2 vUv;' +
+        'varying mediump vec2 vUv;' +
         'uniform vec3 uColor;' +
         'uniform float uIntensity;' +
         'void main(){' +
@@ -278,7 +280,7 @@
         var pGlow = program(gl, VS_GLOW, FS_GLOW);
         if (!pWire || !pFace || !pGlow) return null;
 
-        var geo = icosahedron(1.0, 1);
+        var geo = icosahedron(1.0, 0);
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
         var coreData = ringBuffer(0.62, 9, 56);
@@ -343,7 +345,7 @@
 
         var VIOLET = [0.62, 0.45, 1.0];
         var LIGHT = [0.86, 0.80, 1.0];
-        var BASE = [0.30, 0.17, 0.62];
+        var BASE = [0.38, 0.23, 0.80];
 
         function sizeNow() {
             var rect = canvas.getBoundingClientRect();
@@ -400,7 +402,7 @@
             gl.depthMask(false);
 
             perspective(proj, 0.78, aspect, 0.1, 40);
-            translate(view, 0, 0, -3.45);
+            translate(view, 0, 0, -5.4);
             mul(vp, proj, view);
 
             /* stars */
@@ -410,9 +412,9 @@
             gl.uniform1f(u.wire.time, t);
             gl.uniform1f(u.wire.amp, amp * 0.5);
             gl.uniform1f(u.wire.disp, 0);
-            gl.uniform1f(u.wire.size, 2.2);
+            gl.uniform1f(u.wire.size, 2.8);
             gl.uniform3fv(u.wire.color, [0.82, 0.78, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.5);
+            gl.uniform1f(u.wire.alpha, 0.85);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
             gl.bindBuffer(gl.ARRAY_BUFFER, bStars);
             gl.enableVertexAttribArray(u.wire.aPos);
@@ -430,10 +432,10 @@
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
 
             /* ground pool */
-            scaleM(t1, 2.7, 1.1, 1);
+            scaleM(t1, 2.4, 0.95, 1);
             rotX(t2, -Math.PI / 2.2);
             mul(t3, t1, t2);
-            translate(t1, 0, -1.05, 0);
+            translate(t1, 0, -0.72, 0);
             mul(model, t1, t3);
             mul(mvp, vp, model);
             gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
@@ -443,17 +445,27 @@
 
             /* halo behind the crystal */
             scaleM(t1, 1.9 + amp * 0.4, 1.9 + amp * 0.4, 1);
-            translate(t2, 0, 0.36, -0.7);
+            translate(t2, 0, 0.30, -0.8);
             mul(model, t2, t1);
             mul(mvp, vp, model);
             gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
             gl.uniform3fv(u.glow.color, [0.55, 0.35, 1.0]);
-            gl.uniform1f(u.glow.intensity, 0.40 + amp * 0.55);
+            gl.uniform1f(u.glow.intensity, 0.55 + amp * 0.55);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            /* bright bloom on the core itself */
+            scaleM(t1, 0.62 + amp * 0.3, 0.62 + amp * 0.3, 1);
+            translate(t2, 0, 0.30, 0.05);
+            mul(model, t2, t1);
+            mul(mvp, vp, model);
+            gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
+            gl.uniform3fv(u.glow.color, [0.80, 0.58, 1.0]);
+            gl.uniform1f(u.glow.intensity, 1.20 + amp * 0.8);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
             /* crystal model matrix */
-            var sc = 1.02 + amp * 0.10;
-            translate(t1, 0, 0.36, 0);
+            var sc = 1.00 + amp * 0.10;
+            translate(t1, 0, 0.30, 0);
             rotY(t2, t * 0.22);
             mul(model, t1, t2);
             rotX(t2, 0.30 + Math.sin(t * 0.23) * 0.10);
@@ -488,8 +500,8 @@
             gl.uniform1f(u.wire.amp, amp);
             gl.uniform1f(u.wire.disp, 0);
             gl.uniform1f(u.wire.size, 1);
-            gl.uniform3fv(u.wire.color, [0.82, 0.70, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.55);
+            gl.uniform3fv(u.wire.color, [0.88, 0.76, 1.0]);
+            gl.uniform1f(u.wire.alpha, 0.9);
             gl.bindBuffer(gl.ARRAY_BUFFER, bEdges);
             gl.enableVertexAttribArray(u.wire.aPos);
             gl.vertexAttribPointer(u.wire.aPos, 3, gl.FLOAT, false, 12, 0);
@@ -498,12 +510,12 @@
             gl.drawArrays(gl.LINES, 0, edgeData.length / 3);
 
             /* glowing core */
-            translate(t1, 0, 0.36, 0);
+            translate(t1, 0, 0.30, 0);
             rotY(t2, -t * 0.55);
             mul(model, t1, t2);
             rotX(t2, t * 0.31 + 0.4);
             mul(t3, model, t2);
-            var cs = 0.92 + amp * 0.55;
+            var cs = 0.80 + amp * 0.55;
             scaleM(t1, cs, cs, cs);
             mul(model, t3, t1);
             mul(mvp, vp, model);
@@ -511,8 +523,8 @@
             gl.uniformMatrix4fv(u.wire.model, false, model);
             gl.uniform1f(u.wire.disp, 0.10 + amp * 0.24);
             gl.uniform1f(u.wire.amp, amp);
-            gl.uniform3fv(u.wire.color, [0.80, 0.56, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.5);
+            gl.uniform3fv(u.wire.color, [0.86, 0.62, 1.0]);
+            gl.uniform1f(u.wire.alpha, 0.85);
             gl.bindBuffer(gl.ARRAY_BUFFER, bCore);
             gl.enableVertexAttribArray(u.wire.aPos);
             gl.vertexAttribPointer(u.wire.aPos, 3, gl.FLOAT, false, 12, 0);
