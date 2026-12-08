@@ -567,7 +567,7 @@
     function loadViz() {
         if (window.QuranViz) { bootViz(); return; }
         var tag = document.createElement('script');
-        tag.src = 'quran-viz.js?v=7';
+        tag.src = 'quran-viz.js?v=8';
         tag.async = true;
         tag.onload = bootViz;
         tag.onerror = function () { panel.classList.add('no-viz'); };
