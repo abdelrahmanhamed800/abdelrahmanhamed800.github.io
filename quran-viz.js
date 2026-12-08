@@ -326,7 +326,10 @@
     }
 
     function create(canvas) {
-        var opts = { alpha: true, antialias: true, premultipliedAlpha: false, depth: true, powerPreference: 'low-power' };
+        var coarse = false;
+        try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
+        var smallScreen = (canvas.clientWidth || window.innerWidth || 1024) < 720 || coarse;
+        var opts = { alpha: true, antialias: !smallScreen, premultipliedAlpha: false, depth: true, powerPreference: 'low-power' };
         var gl = null;
         try { gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts); } catch (e) { gl = null; }
         if (!gl) return null;
@@ -401,17 +404,24 @@
 
         var visible = false, disposed = false, playing = false, reduced = false;
         var raf = 0, timer = 0, t0 = 0, last = 0, acc = 0, frames = 0, fps = 60;
+        var inView = true, lastDraw = 0, drewStatic = 0, drawMs = 0, io = null;
         var amp = 0, low = 0, high = 0, freq = null;
         var analyser = null;
 
         try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduced = false; }
 
+        var dim = { w: 1, h: 1, aspect: 1 }, lastCw = 0, lastCh = 0, narrowMode = smallScreen;
         function sizeNow() {
-            var dpr = Math.min(window.devicePixelRatio || 1, canvas.clientWidth < 560 ? 1.6 : 2);
-            var w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-            var h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+            var cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1;
+            if (cw === lastCw && ch === lastCh && canvas.width > 1) return dim;
+            lastCw = cw; lastCh = ch;
+            narrowMode = cw < 720 || coarse;
+            var dpr = narrowMode ? 0.9 : Math.min(window.devicePixelRatio || 1, 1.75);
+            var w = Math.max(1, Math.round(cw * dpr));
+            var h = Math.max(1, Math.round(ch * dpr));
             if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-            return { w: w, h: h, aspect: w / Math.max(1, h) };
+            dim.w = w; dim.h = h; dim.aspect = w / Math.max(1, h);
+            return dim;
         }
 
         function sample(now) {
@@ -487,7 +497,7 @@
             gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.line.aSeed);
             gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 16, 12);
-            gl.drawArrays(gl.POINTS, 0, 340);
+            gl.drawArrays(gl.POINTS, 0, narrowMode ? 160 : 340);
 
             /* nebula + glows */
             gl.useProgram(pGlow);
@@ -497,8 +507,10 @@
             gl.enableVertexAttribArray(u.glow.aUv);
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
 
-            quad(2.6, 1.05, 1.35, 1.30, -3.6, [0.44, 0.24, 0.85], 0.95, 1.6, 0.75);
-            quad(3.0, 1.2, -1.55, -0.15, -3.9, [0.30, 0.18, 0.66], 0.60, 1.7, -0.5);
+            if (!narrowMode) {
+                quad(2.6, 1.05, 1.35, 1.30, -3.6, [0.44, 0.24, 0.85], 0.95, 1.6, 0.75);
+                quad(3.0, 1.2, -1.55, -0.15, -3.9, [0.30, 0.18, 0.66], 0.60, 1.7, -0.5);
+            }
             quad(4.6, 2.1, 1.5, -0.35, -4.6, [0.22, 0.14, 0.54], 0.45, 1.7, -0.4);
             quad(3.0, 3.0, 0.1, 0.55, -2.6, [0.52, 0.30, 1.0], 0.55 + amp * 0.35, 2.2, 0);
 
@@ -562,7 +574,7 @@
             gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.line.aSeed);
             gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 16, 12);
-            gl.drawArrays(gl.POINTS, 0, coreCount);
+            gl.drawArrays(gl.POINTS, 0, narrowMode ? Math.min(coreCount, 46) : coreCount);
 
             /* bloom burning out through the shell */
             gl.useProgram(pGlow);
@@ -580,18 +592,21 @@
 
         function tick(now) {
             raf = 0;
-            if (disposed || !visible) return;
+            if (disposed || !visible || !inView) return;
             if (!t0) t0 = now;
+            if (!playing && !reduced) {
+                if (!drewStatic) { drewStatic = 1; var a0 = performance.now(); draw(now); drawMs = performance.now() - a0; }
+                return;
+            }
+            if (narrowMode && now - lastDraw < 32) { raf = window.requestAnimationFrame(tick); return; }
             var dt = last ? now - last : 16;
-            last = now;
+            last = now; lastDraw = now;
             acc += dt; frames++;
             if (acc > 1000) { fps = frames * 1000 / acc; acc = 0; frames = 0; }
+            var t0d = performance.now();
             draw(reduced ? t0 + 1200 : now);
-            if (!reduced) {
-                var slow = !playing || fps < 45;
-                if (slow) timer = window.setTimeout(function () { raf = 0; kick(); }, 33);
-                else raf = window.requestAnimationFrame(tick);
-            }
+            drawMs = drawMs * 0.85 + (performance.now() - t0d) * 0.15;
+            if (!reduced) raf = window.requestAnimationFrame(tick);
         }
         function kick() {
             if (disposed || !visible || raf) return;
@@ -608,10 +623,19 @@
             }
         }
         document.addEventListener('visibilitychange', onVis);
+        if (window.IntersectionObserver) {
+            io = new IntersectionObserver(function (es) {
+                var e = es[0];
+                inView = !!(e && e.isIntersecting);
+                if (inView) { drewStatic = 0; kick(); }
+                else if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
+            }, { threshold: 0.01 });
+            io.observe(canvas);
+        }
 
         return {
             setAnalyser: function (a) { analyser = a || null; freq = null; },
-            setPlaying: function (p) { playing = !!p; if (visible) kick(); },
+            setPlaying: function (p) { playing = !!p; drewStatic = 0; if (visible) kick(); },
             show: function () { visible = true; sizeNow(); draw(t0 || 0); kick(); },
             hide: function () {
                 visible = false;
@@ -625,10 +649,11 @@
                 if (raf) window.cancelAnimationFrame(raf);
                 if (timer) window.clearTimeout(timer);
                 document.removeEventListener('visibilitychange', onVis);
+                if (io) { io.disconnect(); io = null; }
                 try { gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {}
             },
             info: function () {
-                return { amp: Math.round(amp * 100) / 100, fps: Math.round(fps), playing: playing, analyser: !!analyser, reduced: reduced };
+                return { amp: Math.round(amp * 100) / 100, fps: Math.round(fps), playing: playing, analyser: !!analyser, reduced: reduced, narrow: narrowMode, buffer: dim.w + 'x' + dim.h, drawMs: Math.round(drawMs * 100) / 100, inView: inView };
             }
         };
     }
