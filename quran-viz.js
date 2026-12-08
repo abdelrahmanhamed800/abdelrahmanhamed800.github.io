@@ -323,7 +323,7 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(7, 230, 0.74, 0.20, 2, 3);
+        var coreData = knotBuffer(9, 240, 0.56, 0.15, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
         var starData = starBuffer(340);
@@ -571,7 +571,7 @@
             gl.vertexAttribPointer(u.glow.aPos, 2, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.glow.aUv);
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
-            quad(0.50 + amp * 0.06, 0.50 + amp * 0.06, 0, 0.40 + bob, 0.10, [0.90, 0.78, 1.0], 0.52 + amp * 0.25, 2.4, 0);
+            quad(0.50 + amp * 0.06, 0.50 + amp * 0.06, 0, 0.40 + bob, 0.10, [0.90, 0.78, 1.0], 0.42 + amp * 0.25, 2.4, 0);
             quad(1.30 + amp * 0.12, 1.30 + amp * 0.12, 0, 0.40 + bob, 0.02, [0.64, 0.34, 1.0], 0.90 + amp * 0.30, 1.8, 0);
 
             gl.disable(gl.DEPTH_TEST);
