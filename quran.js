@@ -519,9 +519,20 @@
         if (actx && actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
     }
 
+    function audioGraphAllowed() {
+        try {
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return false;
+        } catch (e) {}
+        return (window.innerWidth || 1024) >= 720;
+    }
+
     function attachAnalyser(el) {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
+        /* phones: never route the audio element through Web Audio. The element
+           plays straight to the output and the visual runs on a synthetic
+           envelope, so playback can never be touched by the renderer. */
+        if (!audioGraphAllowed()) { analyser = null; if (viz) viz.setAnalyser(null); return; }
         try {
             if (!actx) {
                 actx = new AC();
