@@ -256,11 +256,11 @@
         '  float spec = pow(max(0.0, dot(n, H)), 40.0);' +
         '  float inner = pow(max(0.0, dot(n, -v)), 1.5);' +
         '  float m = min(min(vBary.x, vBary.y), vBary.z);' +
-        '  float border = 1.0 - smoothstep(0.015, 0.075, m);' +
+        '  float border = 1.0 - smoothstep(0.006, 0.034, m);' +
         '  vec3 body = uBase * (0.95 + 1.05 * diff) + uBase * 1.1 * inner + vec3(0.95, 0.92, 1.0) * (1.3 * spec) + uEdge * (0.8 * fres);' +
         '  vec3 edge = uEdge * 1.35 + vec3(0.85, 0.80, 1.0) * (0.5 * spec);' +
-        '  float aBody = 0.52 + 0.30 * fres + 0.24 * diff + uAmp * 0.05;' +
-        '  float aEdge = 0.48 + 0.30 * fres;' +
+        '  float aBody = 0.78 + 0.16 * fres + 0.14 * diff + uAmp * 0.05;' +
+        '  float aEdge = 0.32 + 0.22 * fres;' +
         '  vec3 c = mix(body, edge, border);' +
         '  float a = mix(aBody, aEdge, border);' +
         '  gl_FragColor = vec4(c * (1.0 + 0.5 * fres + uAmp * 0.5), a);' +
@@ -323,7 +323,7 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(7, 230, 0.48, 0.18, 2, 3);
+        var coreData = knotBuffer(7, 230, 0.74, 0.20, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
         var starData = starBuffer(340);
@@ -381,7 +381,7 @@
 
         /* tint palette: violet glass with a lavender rim */
         var BASE = [0.46, 0.30, 0.92];
-        var RIM = [0.88, 0.80, 1.0];
+        var RIM = [0.80, 0.66, 1.0];
         var CORE = [0.80, 0.52, 1.0];
 
         var visible = false, disposed = false, playing = false, reduced = false;
@@ -571,7 +571,7 @@
             gl.vertexAttribPointer(u.glow.aPos, 2, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.glow.aUv);
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
-            quad(0.50 + amp * 0.06, 0.50 + amp * 0.06, 0, 0.40 + bob, 0.10, [0.92, 0.82, 1.0], 0.80 + amp * 0.25, 2.4, 0);
+            quad(0.50 + amp * 0.06, 0.50 + amp * 0.06, 0, 0.40 + bob, 0.10, [0.90, 0.78, 1.0], 0.52 + amp * 0.25, 2.4, 0);
             quad(1.30 + amp * 0.12, 1.30 + amp * 0.12, 0, 0.40 + bob, 0.02, [0.64, 0.34, 1.0], 0.90 + amp * 0.30, 1.8, 0);
 
             gl.disable(gl.DEPTH_TEST);
