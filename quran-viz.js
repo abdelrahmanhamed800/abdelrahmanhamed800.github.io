@@ -259,7 +259,7 @@
         '  float border = 1.0 - smoothstep(0.015, 0.075, m);' +
         '  vec3 body = uBase * (0.95 + 1.05 * diff) + uBase * 1.1 * inner + vec3(0.95, 0.92, 1.0) * (1.3 * spec) + uEdge * (0.8 * fres);' +
         '  vec3 edge = uEdge * 1.35 + vec3(0.85, 0.80, 1.0) * (0.5 * spec);' +
-        '  float aBody = 0.34 + 0.34 * fres + 0.26 * diff + uAmp * 0.06;' +
+        '  float aBody = 0.42 + 0.34 * fres + 0.26 * diff + uAmp * 0.06;' +
         '  float aEdge = 0.55 + 0.35 * fres;' +
         '  vec3 c = mix(body, edge, border);' +
         '  float a = mix(aBody, aEdge, border);' +
@@ -323,7 +323,7 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(6, 240, 0.60, 0.28, 2, 3);
+        var coreData = knotBuffer(6, 240, 0.54, 0.22, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
         var starData = starBuffer(340);
@@ -546,7 +546,7 @@
             rotX(t2, t * 0.28 + 0.35);
             mul(t1, t3, t2);
             var cs = 1.0 + amp * 0.20;
-            scaleM(t3, cs, cs, cs);
+            scaleM(t3, cs, cs * 0.74, cs);
             mul(model, t1, t3);
             mul(mvp, vp, model);
             gl.uniformMatrix4fv(u.line.mvp, false, mvp);
