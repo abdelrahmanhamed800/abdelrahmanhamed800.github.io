@@ -225,9 +225,11 @@
         'uniform mediump vec3 uColor;' +
         'uniform mediump float uAlpha;' +
         'uniform mediump float uAmp;' +
+        'uniform mediump float uSoft;' +
         'varying mediump float vFade;' +
         'void main(){' +
         '  float a = uAlpha * vFade * (0.75 + 0.7 * uAmp);' +
+        '  if (uSoft > 0.5) { float d = length(gl_PointCoord - vec2(0.5)); a *= smoothstep(0.5, 0.0, d); a *= smoothstep(0.5, 0.0, d); }' +
         '  gl_FragColor = vec4(uColor * (1.0 + uAmp * 0.5), a);' +
         '}';
 
@@ -337,7 +339,7 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = particleBuffer(120);
+        var coreData = particleBuffer(80);
         var coreCount = coreData.length / 4;
         var starData = starBuffer(340);
 
@@ -363,6 +365,7 @@
                 size: gl.getUniformLocation(pLine, 'uSize'),
                 color: gl.getUniformLocation(pLine, 'uColor'),
                 alpha: gl.getUniformLocation(pLine, 'uAlpha'),
+                soft: gl.getUniformLocation(pLine, 'uSoft'),
                 aPos: gl.getAttribLocation(pLine, 'aPos'),
                 aSeed: gl.getAttribLocation(pLine, 'aSeed')
             },
@@ -550,9 +553,10 @@
             gl.uniform1f(u.line.time, t);
             gl.uniform1f(u.line.amp, amp);
             gl.uniform1f(u.line.disp, 0.05 + amp * 0.14);
-            gl.uniform1f(u.line.size, 30.0 + amp * 10.0);
+            gl.uniform1f(u.line.size, 18.0 + amp * 8.0);
             gl.uniform3fv(u.line.color, CORE);
-            gl.uniform1f(u.line.alpha, 0.95);
+            gl.uniform1f(u.line.alpha, 0.55);
+            gl.uniform1f(u.line.soft, 1.0);
             gl.bindBuffer(gl.ARRAY_BUFFER, bCore);
             gl.enableVertexAttribArray(u.line.aPos);
             gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 16, 0);
