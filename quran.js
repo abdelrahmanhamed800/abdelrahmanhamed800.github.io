@@ -557,7 +557,7 @@
         if (viz || vizTried) return;
         vizTried = true;
         if (!canvas || !window.QuranViz) { panel.classList.add('no-viz'); return; }
-        try { viz = window.QuranViz.create(canvas); } catch (e) { viz = null; }
+        try { viz = window.QuranViz.create(canvas); window.__qviz = viz; } catch (e) { viz = null; }
         if (!viz) { panel.classList.add('no-viz'); return; }
         if (analyser) viz.setAnalyser(analyser);
         if (panel.hidden) viz.hide(); else viz.show();
