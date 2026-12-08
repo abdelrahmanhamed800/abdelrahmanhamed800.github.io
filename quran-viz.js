@@ -70,9 +70,9 @@
        running down to a single point, the way the reference crystal reads. */
     function hexGem() {
         var rings = [
-            { y: 0.96, r: 0.50 },
-            { y: 0.34, r: 1.00 },
-            { y: -0.08, r: 1.18 }
+            { y: 0.88, r: 0.56 },
+            { y: 0.30, r: 1.10 },
+            { y: -0.10, r: 1.30 }
         ];
         var seg = 6, verts = [], faces = [], idx = [], i, j;
         for (i = 0; i < rings.length; i++) {
@@ -96,7 +96,7 @@
             faces.push([c0, d0, d1], [c0, d1, c1]);
         }
         var apex = verts.length;
-        verts.push([0, -1.50, 0]);
+        verts.push([0, -1.34, 0]);
         for (j = 0; j < seg; j++) faces.push([idx[2][j], apex, idx[2][(j + 1) % seg]]);
         return { verts: verts, faces: faces };
     }
@@ -259,8 +259,8 @@
         '  float border = 1.0 - smoothstep(0.015, 0.075, m);' +
         '  vec3 body = uBase * (0.95 + 1.05 * diff) + uBase * 1.1 * inner + vec3(0.95, 0.92, 1.0) * (1.3 * spec) + uEdge * (0.8 * fres);' +
         '  vec3 edge = uEdge * 1.35 + vec3(0.85, 0.80, 1.0) * (0.5 * spec);' +
-        '  float aBody = 0.42 + 0.34 * fres + 0.26 * diff + uAmp * 0.06;' +
-        '  float aEdge = 0.55 + 0.35 * fres;' +
+        '  float aBody = 0.52 + 0.30 * fres + 0.24 * diff + uAmp * 0.05;' +
+        '  float aEdge = 0.48 + 0.30 * fres;' +
         '  vec3 c = mix(body, edge, border);' +
         '  float a = mix(aBody, aEdge, border);' +
         '  gl_FragColor = vec4(c * (1.0 + 0.5 * fres + uAmp * 0.5), a);' +
@@ -323,7 +323,7 @@
         var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(6, 240, 0.54, 0.22, 2, 3);
+        var coreData = knotBuffer(7, 230, 0.48, 0.18, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
         var starData = starBuffer(340);
@@ -490,6 +490,7 @@
             /* glow pool on the slab + light spill under the crystal */
             quad(2.05 + amp * 0.2, 0.55 + amp * 0.08, 0, -0.34, 0.05, [0.72, 0.46, 1.0], 1.25 + amp * 0.6, 2.1, -1.3);
             quad(0.60 + amp * 0.1, 0.42 + amp * 0.08, 0, -0.52, 0.02, [0.68, 0.42, 1.0], 0.75 + amp * 0.35, 2.4, 0);
+            quad(0.62, 0.22, 0, -0.80, 0.04, [0.78, 0.52, 1.0], 0.55 + amp * 0.25, 2.0, 0);
 
             /* crystal: vertex pointing down, gently floating */
             var bob = Math.sin(t * 0.7) * 0.035;
@@ -570,8 +571,8 @@
             gl.vertexAttribPointer(u.glow.aPos, 2, gl.FLOAT, false, 16, 0);
             gl.enableVertexAttribArray(u.glow.aUv);
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
-            quad(0.50 + amp * 0.08, 0.50 + amp * 0.08, 0, 0.40 + bob, 0.10, [0.92, 0.82, 1.0], 0.95 + amp * 0.4, 2.4, 0);
-            quad(1.30 + amp * 0.15, 1.30 + amp * 0.15, 0, 0.40 + bob, 0.02, [0.66, 0.36, 1.0], 1.05 + amp * 0.5, 1.8, 0);
+            quad(0.50 + amp * 0.06, 0.50 + amp * 0.06, 0, 0.40 + bob, 0.10, [0.92, 0.82, 1.0], 0.80 + amp * 0.25, 2.4, 0);
+            quad(1.30 + amp * 0.12, 1.30 + amp * 0.12, 0, 0.40 + bob, 0.02, [0.64, 0.34, 1.0], 0.90 + amp * 0.30, 1.8, 0);
 
             gl.disable(gl.DEPTH_TEST);
             gl.depthMask(true);
