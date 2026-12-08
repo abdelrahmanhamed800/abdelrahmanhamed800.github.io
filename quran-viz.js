@@ -1,4 +1,4 @@
-/* Audio-reactive crystal for the Quran player.
+/* Audio-reactive glass crystal for the Quran player.
    Plain WebGL, no dependencies, no external assets.
    Public API: window.QuranViz.create(canvas) -> viz | null */
 (function () {
@@ -32,6 +32,16 @@
     function rotY(o, a) {
         var c = Math.cos(a), s = Math.sin(a);
         ident(o); o[0] = c; o[2] = -s; o[8] = s; o[10] = c; return o;
+    }
+    function rotAxis(o, ax, ay, az, a) {
+        var l = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+        ax /= l; ay /= l; az /= l;
+        var c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+        ident(o);
+        o[0] = t * ax * ax + c;      o[1] = t * ax * ay + s * az; o[2] = t * ax * az - s * ay;
+        o[4] = t * ax * ay - s * az; o[5] = t * ay * ay + c;      o[6] = t * ay * az + s * ax;
+        o[8] = t * ax * az + s * ay; o[9] = t * ay * az - s * ax; o[10] = t * az * az + c;
+        return o;
     }
     /* out must be distinct from a and b */
     function mul(out, a, b) {
@@ -96,13 +106,21 @@
     }
 
     function faceBuffer(geo) {
-        var out = new Float32Array(geo.faces.length * 18);
+        var out = new Float32Array(geo.faces.length * 27);
+        var bary = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
         var k = 0;
         for (var i = 0; i < geo.faces.length; i++) {
+            var A = geo.verts[geo.faces[i][0]], B = geo.verts[geo.faces[i][1]], C = geo.verts[geo.faces[i][2]];
+            var ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+            var vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+            var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+            nx /= nl; ny /= nl; nz /= nl;
+            var tri = [A, B, C];
             for (var j = 0; j < 3; j++) {
-                var p = geo.verts[geo.faces[i][j]];
-                out[k++] = p[0]; out[k++] = p[1]; out[k++] = p[2];
-                out[k++] = p[0]; out[k++] = p[1]; out[k++] = p[2];
+                out[k++] = tri[j][0]; out[k++] = tri[j][1]; out[k++] = tri[j][2];
+                out[k++] = nx; out[k++] = ny; out[k++] = nz;
+                out[k++] = bary[j][0]; out[k++] = bary[j][1]; out[k++] = bary[j][2];
             }
         }
         return out;
@@ -127,39 +145,47 @@
         return out;
     }
 
-    function ringBuffer(radius, rings, segs) {
-        var pts = [];
-        for (var r = 0; r < rings; r++) {
-            var tilt = (r / rings) * Math.PI;
-            var ct = Math.cos(tilt), st = Math.sin(tilt);
-            for (var s = 0; s < segs; s++) {
-                var a0 = (s / segs) * Math.PI * 2, a1 = ((s + 1) / segs) * Math.PI * 2;
-                for (var q = 0; q < 2; q++) {
-                    var a = q ? a1 : a0;
-                    var x = Math.cos(a) * radius, z = Math.sin(a) * radius;
-                    pts.push(x, z * ct, z * st);
-                }
+    /* Dense glowing knot inside the crystal: several interleaved torus-knot
+       filaments, each tilted a little so the mass has depth. */
+    function knotBuffer(copies, segs, R, r, p, q) {
+        var out = [];
+        for (var c = 0; c < copies; c++) {
+            var spin = (c / copies) * Math.PI * 2;
+            var m = new Float32Array(16), my = new Float32Array(16), mx = new Float32Array(16);
+            rotY(my, spin * 0.6 + 0.35);
+            rotX(mx, 0.9 + c * 0.4);
+            mul(m, mx, my);
+            var prev = null;
+            for (var i = 0; i <= segs; i++) {
+                var t = (i / segs) * Math.PI * 2 + spin;
+                var rr = R + r * Math.cos(q * t);
+                var x = rr * Math.cos(p * t), y = rr * Math.sin(p * t), z = r * Math.sin(q * t) * 1.6;
+                var px = m[0] * x + m[4] * y + m[8] * z;
+                var py = m[1] * x + m[5] * y + m[9] * z;
+                var pz = m[2] * x + m[6] * y + m[10] * z;
+                if (prev) out.push(prev[0], prev[1], prev[2], px, py, pz);
+                prev = [px, py, pz];
             }
         }
-        return new Float32Array(pts);
+        return new Float32Array(out);
     }
 
     function starBuffer(count) {
         var out = new Float32Array(count * 4);
         for (var i = 0; i < count; i++) {
             var u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
-            var r = 6 + Math.random() * 7;
+            var r = 5 + Math.random() * 8;
             var s = Math.sqrt(1 - u * u);
             out[i * 4] = Math.cos(th) * s * r;
-            out[i * 4 + 1] = u * r * 0.8;
-            out[i * 4 + 2] = -7 - Math.abs(Math.sin(th) * s * r) * 4;
+            out[i * 4 + 1] = u * r * 0.85;
+            out[i * 4 + 2] = -6 - Math.abs(Math.sin(th) * s * r) * 3;
             out[i * 4 + 3] = Math.random();
         }
         return out;
     }
 
     /* ---------- shaders ---------- */
-    var VS_WIRE =
+    var VS_LINE =
         'attribute vec3 aPos;' +
         'attribute float aSeed;' +
         'uniform mat4 uMVP;' +
@@ -172,39 +198,44 @@
         'void main(){' +
         '  vec3 p = aPos;' +
         '  if (uDisp > 0.0) {' +
-        '    float n = sin(aPos.x * 3.1 + uTime * 1.7) * cos(aPos.y * 2.7 - uTime * 1.3) * sin(aPos.z * 3.5 + uTime * 0.9);' +
+        '    float n = sin(aPos.x * 5.1 + uTime * 1.9) * cos(aPos.y * 4.3 - uTime * 1.4) * sin(aPos.z * 4.7 + uTime * 1.1);' +
         '    vec3 dir = normalize(aPos + vec3(0.0001));' +
-        '    p += dir * uDisp * (0.5 + 0.5 * n) * (0.35 + uAmp * 1.6);' +
+        '    p += dir * uDisp * (0.45 + 0.55 * n) * (0.4 + uAmp * 1.8);' +
         '  }' +
         '  vec4 wp = uModel * vec4(p, 1.0);' +
         '  gl_Position = uMVP * wp;' +
         '  gl_PointSize = uSize * (0.45 + 0.9 * aSeed);' +
-        '  vFade = 0.4 + 0.6 * abs(sin(uTime * 0.7 + aSeed * 6.2831));' +
+        '  vFade = 0.55 + 0.45 * abs(sin(uTime * 0.9 + aSeed * 6.2831));' +
         '}';
 
-    var FS_WIRE =
+    var FS_LINE =
         'precision mediump float;' +
-        'uniform vec3 uColor;' +
-        'uniform float uAlpha;' +
+        'uniform mediump vec3 uColor;' +
+        'uniform mediump float uAlpha;' +
         'uniform mediump float uAmp;' +
         'varying mediump float vFade;' +
         'void main(){' +
-        '  float a = uAlpha * vFade * (0.6 + 1.1 * uAmp);' +
-        '  gl_FragColor = vec4(uColor, a);' +
+        '  float a = uAlpha * vFade * (0.75 + 0.7 * uAmp);' +
+        '  gl_FragColor = vec4(uColor * (1.0 + uAmp * 0.5), a);' +
         '}';
 
     var VS_FACE =
         'attribute vec3 aPos;' +
         'attribute vec3 aNor;' +
+        'attribute vec3 aBary;' +
         'uniform mat4 uMVP;' +
         'uniform mat4 uModel;' +
         'uniform mat3 uN3;' +
         'varying mediump vec3 vN;' +
         'varying mediump vec3 vV;' +
+        'varying mediump vec3 vW;' +
+        'varying mediump vec3 vBary;' +
         'void main(){' +
         '  vec4 wp = uModel * vec4(aPos, 1.0);' +
         '  vN = uN3 * aNor;' +
         '  vV = -wp.xyz;' +
+        '  vW = wp.xyz;' +
+        '  vBary = aBary;' +
         '  gl_Position = uMVP * wp;' +
         '}';
 
@@ -212,19 +243,29 @@
         'precision mediump float;' +
         'varying mediump vec3 vN;' +
         'varying mediump vec3 vV;' +
+        'varying mediump vec3 vW;' +
+        'varying mediump vec3 vBary;' +
         'uniform mediump float uAmp;' +
-        'uniform vec3 uBase;' +
-        'uniform vec3 uEdge;' +
+        'uniform mediump vec3 uBase;' +
+        'uniform mediump vec3 uEdge;' +
         'void main(){' +
         '  vec3 n = normalize(vN);' +
         '  vec3 v = normalize(vV);' +
-        '  float f = pow(1.0 - abs(dot(n, v)), 2.2);' +
-        '  float e = smoothstep(0.20, 1.0, f);' +
-        '  float l = max(0.0, dot(n, normalize(vec3(0.35, 0.75, 0.62))));' +
-        '  float l2 = max(0.0, dot(n, normalize(vec3(-0.6, -0.3, 0.5))));' +
-        '  vec3 c = mix(uBase, uEdge, e * 0.85);' +
-        '  float a = 0.26 + e * 0.44 + l * 0.22 + uAmp * 0.10;' +
-        '  gl_FragColor = vec4(c * (0.45 + 0.85 * l + 0.25 * l2 + 1.2 * e + uAmp * 0.9), a);' +
+        '  float fres = pow(1.0 - abs(dot(n, v)), 2.4);' +
+        '  vec3 L = normalize(vec3(0.42, 0.82, 0.72));' +
+        '  float diff = max(0.0, dot(n, L));' +
+        '  vec3 H = normalize(L + v);' +
+        '  float spec = pow(max(0.0, dot(n, H)), 40.0);' +
+        '  float inner = pow(max(0.0, dot(n, -v)), 1.5);' +
+        '  float m = min(min(vBary.x, vBary.y), vBary.z);' +
+        '  float border = 1.0 - smoothstep(0.015, 0.075, m);' +
+        '  vec3 body = uBase * (0.95 + 1.05 * diff) + uBase * 1.1 * inner + vec3(0.95, 0.92, 1.0) * (1.3 * spec) + uEdge * (0.8 * fres);' +
+        '  vec3 edge = uEdge * 1.35 + vec3(0.85, 0.80, 1.0) * (0.5 * spec);' +
+        '  float aBody = 0.34 + 0.34 * fres + 0.26 * diff + uAmp * 0.06;' +
+        '  float aEdge = 0.55 + 0.35 * fres;' +
+        '  vec3 c = mix(body, edge, border);' +
+        '  float a = mix(aBody, aEdge, border);' +
+        '  gl_FragColor = vec4(c * (1.0 + 0.5 * fres + uAmp * 0.5), a);' +
         '}';
 
     var VS_GLOW =
@@ -237,11 +278,12 @@
     var FS_GLOW =
         'precision mediump float;' +
         'varying mediump vec2 vUv;' +
-        'uniform vec3 uColor;' +
-        'uniform float uIntensity;' +
+        'uniform mediump vec3 uColor;' +
+        'uniform mediump float uIntensity;' +
+        'uniform mediump float uPower;' +
         'void main(){' +
         '  float d = length(vUv - 0.5) * 2.0;' +
-        '  float a = pow(max(0.0, 1.0 - d), 2.4);' +
+        '  float a = pow(max(0.0, 1.0 - d), uPower);' +
         '  gl_FragColor = vec4(uColor * a * uIntensity, a * uIntensity);' +
         '}';
 
@@ -275,18 +317,18 @@
         try { gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts); } catch (e) { gl = null; }
         if (!gl) return null;
 
-        var pWire = program(gl, VS_WIRE, FS_WIRE);
+        var pLine = program(gl, VS_LINE, FS_LINE);
         var pFace = program(gl, VS_FACE, FS_FACE);
         var pGlow = program(gl, VS_GLOW, FS_GLOW);
-        if (!pWire || !pFace || !pGlow) return null;
+        if (!pLine || !pFace || !pGlow) return null;
 
         var geo = icosahedron(1.0, 0);
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = ringBuffer(0.62, 9, 56);
+        var coreData = knotBuffer(6, 240, 0.50, 0.26, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
-        var starData = starBuffer(320);
+        var starData = starBuffer(340);
 
         function buf(data) {
             var b = gl.createBuffer();
@@ -302,17 +344,17 @@
         var bQuad = buf(new Float32Array([-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1]));
 
         var u = {
-            wire: {
-                mvp: gl.getUniformLocation(pWire, 'uMVP'),
-                model: gl.getUniformLocation(pWire, 'uModel'),
-                time: gl.getUniformLocation(pWire, 'uTime'),
-                amp: gl.getUniformLocation(pWire, 'uAmp'),
-                disp: gl.getUniformLocation(pWire, 'uDisp'),
-                size: gl.getUniformLocation(pWire, 'uSize'),
-                color: gl.getUniformLocation(pWire, 'uColor'),
-                alpha: gl.getUniformLocation(pWire, 'uAlpha'),
-                aPos: gl.getAttribLocation(pWire, 'aPos'),
-                aSeed: gl.getAttribLocation(pWire, 'aSeed')
+            line: {
+                mvp: gl.getUniformLocation(pLine, 'uMVP'),
+                model: gl.getUniformLocation(pLine, 'uModel'),
+                time: gl.getUniformLocation(pLine, 'uTime'),
+                amp: gl.getUniformLocation(pLine, 'uAmp'),
+                disp: gl.getUniformLocation(pLine, 'uDisp'),
+                size: gl.getUniformLocation(pLine, 'uSize'),
+                color: gl.getUniformLocation(pLine, 'uColor'),
+                alpha: gl.getUniformLocation(pLine, 'uAlpha'),
+                aPos: gl.getAttribLocation(pLine, 'aPos'),
+                aSeed: gl.getAttribLocation(pLine, 'aSeed')
             },
             face: {
                 mvp: gl.getUniformLocation(pFace, 'uMVP'),
@@ -322,70 +364,81 @@
                 base: gl.getUniformLocation(pFace, 'uBase'),
                 edge: gl.getUniformLocation(pFace, 'uEdge'),
                 aPos: gl.getAttribLocation(pFace, 'aPos'),
-                aNor: gl.getAttribLocation(pFace, 'aNor')
+                aNor: gl.getAttribLocation(pFace, 'aNor'),
+                aBary: gl.getAttribLocation(pFace, 'aBary')
             },
             glow: {
                 mvp: gl.getUniformLocation(pGlow, 'uMVP'),
                 color: gl.getUniformLocation(pGlow, 'uColor'),
                 intensity: gl.getUniformLocation(pGlow, 'uIntensity'),
+                power: gl.getUniformLocation(pGlow, 'uPower'),
                 aPos: gl.getAttribLocation(pGlow, 'aPos'),
                 aUv: gl.getAttribLocation(pGlow, 'aUv')
             }
         };
 
-        var proj = new Float32Array(16), view = new Float32Array(16), vp = new Float32Array(16),
-            mvp = new Float32Array(16), model = new Float32Array(16),
-            t1 = new Float32Array(16), t2 = new Float32Array(16), t3 = new Float32Array(16),
-            n3 = new Float32Array(9);
+        var proj = new Float32Array(16), view = new Float32Array(16), vp = new Float32Array(16);
+        var model = new Float32Array(16), mvp = new Float32Array(16), n3 = new Float32Array(9);
+        var t1 = new Float32Array(16), t2 = new Float32Array(16), t3 = new Float32Array(16);
 
-        var analyser = null, timeData = null, freqData = null;
-        var amp = 0, low = 0, high = 0;
-        var t0 = 0, raf = 0, timer = 0, visible = true, reduced = false, playing = false, disposed = false;
-        var last = 0, acc = 0, frames = 0, fps = 60;
+        /* tint palette: violet glass with a lavender rim */
+        var BASE = [0.46, 0.30, 0.92];
+        var RIM = [0.88, 0.80, 1.0];
+        var CORE = [0.80, 0.52, 1.0];
 
-        var VIOLET = [0.62, 0.45, 1.0];
-        var LIGHT = [0.86, 0.80, 1.0];
-        var BASE = [0.38, 0.23, 0.80];
+        var visible = false, disposed = false, playing = false, reduced = false;
+        var raf = 0, timer = 0, t0 = 0, last = 0, acc = 0, frames = 0, fps = 60;
+        var amp = 0, low = 0, high = 0, freq = null;
+        var analyser = null;
+
+        try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduced = false; }
 
         function sizeNow() {
-            var rect = canvas.getBoundingClientRect();
-            var dpr = Math.min(window.devicePixelRatio || 1, rect.width < 560 ? 1.6 : 2);
-            var w = Math.max(1, Math.round(rect.width * dpr));
-            var h = Math.max(1, Math.round(rect.height * dpr));
-            if (canvas.width !== w || canvas.height !== h) {
-                canvas.width = w;
-                canvas.height = h;
-            }
-            gl.viewport(0, 0, w, h);
-            return { w: rect.width, h: rect.height, aspect: rect.width / Math.max(1, rect.height) };
+            var dpr = Math.min(window.devicePixelRatio || 1, canvas.clientWidth < 560 ? 1.6 : 2);
+            var w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+            var h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+            if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+            return { w: w, h: h, aspect: w / Math.max(1, h) };
         }
 
         function sample(now) {
-            var target = 0.12, tl = 0.12, th = 0.06;
-            if (analyser && playing && timeData) {
-                analyser.getByteTimeDomainData(timeData);
-                var sum = 0;
-                for (var i = 0; i < timeData.length; i++) {
-                    var d = (timeData[i] - 128) / 128;
-                    sum += d * d;
+            var target, tl, th;
+            if (analyser) {
+                if (!freq || freq.length !== analyser.frequencyBinCount) freq = new Uint8Array(analyser.frequencyBinCount);
+                analyser.getByteFrequencyData(freq);
+                var n = freq.length, sum = 0, lsum = 0, hsum = 0;
+                var lEnd = Math.max(2, Math.floor(n * 0.18)), hStart = Math.floor(n * 0.55);
+                for (var i = 0; i < n; i++) {
+                    sum += freq[i];
+                    if (i < lEnd) lsum += freq[i];
+                    if (i >= hStart) hsum += freq[i];
                 }
-                target = Math.sqrt(sum / timeData.length) * 3.2;
-                analyser.getByteFrequencyData(freqData);
-                var n = freqData.length, lb = 0, hb = 0, i2;
-                var lo = Math.max(1, Math.floor(n * 0.18)), hi = Math.floor(n * 0.45), hi2 = Math.floor(n * 0.9);
-                for (i2 = 1; i2 < lo; i2++) lb += freqData[i2];
-                for (i2 = hi; i2 < hi2; i2++) hb += freqData[i2];
-                tl = lb / (lo - 1) / 255;
-                th = hb / Math.max(1, hi2 - hi) / 255;
+                target = (sum / n) / 255 * 2.2;
+                tl = (lsum / lEnd) / 255 * 1.6;
+                th = (hsum / Math.max(1, n - hStart)) / 255 * 3.0;
             } else {
                 var s = now / 1000;
-                target = 0.13 + 0.05 * Math.sin(s * 0.9) + 0.03 * Math.sin(s * 2.3);
-                tl = 0.12 + 0.04 * Math.sin(s * 0.6);
-                th = 0.08 + 0.03 * Math.sin(s * 1.7 + 1.0);
+                target = 0.16 + 0.06 * Math.sin(s * 0.9) + 0.04 * Math.sin(s * 2.3);
+                tl = 0.14 + 0.05 * Math.sin(s * 0.6);
+                th = 0.10 + 0.04 * Math.sin(s * 1.7 + 1.0);
             }
-            amp += (Math.min(1, Math.max(0, target)) - amp) * 0.18;
+            if (!playing && !analyser) target *= 0.55;
+            amp += (Math.min(1.3, Math.max(0, target)) - amp) * 0.16;
             low += (Math.min(1, Math.max(0, tl)) - low) * 0.12;
             high += (Math.min(1, Math.max(0, th)) - high) * 0.12;
+        }
+
+        function quad(scaleX, scaleY, px, py, pz, color, intensity, power, rotx) {
+            scaleM(t1, scaleX, scaleY, 1);
+            if (rotx) { rotX(t2, rotx); mul(t3, t1, t2); } else { t3.set(t1); }
+            translate(t1, px, py, pz);
+            mul(model, t1, t3);
+            mul(mvp, vp, model);
+            gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
+            gl.uniform3fv(u.glow.color, color);
+            gl.uniform1f(u.glow.intensity, intensity);
+            gl.uniform1f(u.glow.power, power);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
 
         function draw(now) {
@@ -393,37 +446,37 @@
             if (dim.w < 4 || dim.h < 4) return;
             sample(now);
             var t = (now - t0) / 1000;
-            var aspect = dim.aspect;
 
+            gl.viewport(0, 0, dim.w, dim.h);
             gl.clearColor(0, 0, 0, 0);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
             gl.enable(gl.BLEND);
             gl.disable(gl.DEPTH_TEST);
             gl.depthMask(false);
 
-            perspective(proj, 0.78, aspect, 0.1, 40);
-            translate(view, 0, 0, -5.4);
+            perspective(proj, 0.78, dim.aspect, 0.1, 60);
+            translate(view, 0, 0, -5.2);
             mul(vp, proj, view);
 
             /* stars */
-            gl.useProgram(pWire);
-            gl.uniformMatrix4fv(u.wire.mvp, false, vp);
-            gl.uniformMatrix4fv(u.wire.model, false, ident(t1));
-            gl.uniform1f(u.wire.time, t);
-            gl.uniform1f(u.wire.amp, amp * 0.5);
-            gl.uniform1f(u.wire.disp, 0);
-            gl.uniform1f(u.wire.size, 2.8);
-            gl.uniform3fv(u.wire.color, [0.82, 0.78, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.85);
+            gl.useProgram(pLine);
+            gl.uniformMatrix4fv(u.line.mvp, false, vp);
+            gl.uniformMatrix4fv(u.line.model, false, ident(t1));
+            gl.uniform1f(u.line.time, t);
+            gl.uniform1f(u.line.amp, amp * 0.4);
+            gl.uniform1f(u.line.disp, 0);
+            gl.uniform1f(u.line.size, 2.6);
+            gl.uniform3fv(u.line.color, [0.86, 0.82, 1.0]);
+            gl.uniform1f(u.line.alpha, 0.85);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
             gl.bindBuffer(gl.ARRAY_BUFFER, bStars);
-            gl.enableVertexAttribArray(u.wire.aPos);
-            gl.vertexAttribPointer(u.wire.aPos, 3, gl.FLOAT, false, 16, 0);
-            gl.enableVertexAttribArray(u.wire.aSeed);
-            gl.vertexAttribPointer(u.wire.aSeed, 1, gl.FLOAT, false, 16, 12);
-            gl.drawArrays(gl.POINTS, 0, 320);
+            gl.enableVertexAttribArray(u.line.aPos);
+            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 16, 0);
+            gl.enableVertexAttribArray(u.line.aSeed);
+            gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 16, 12);
+            gl.drawArrays(gl.POINTS, 0, 340);
 
-            /* glow quads */
+            /* nebula + glows */
             gl.useProgram(pGlow);
             gl.bindBuffer(gl.ARRAY_BUFFER, bQuad);
             gl.enableVertexAttribArray(u.glow.aPos);
@@ -431,51 +484,30 @@
             gl.enableVertexAttribArray(u.glow.aUv);
             gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
 
-            /* ground pool */
-            scaleM(t1, 2.4, 0.95, 1);
-            rotX(t2, -Math.PI / 2.2);
-            mul(t3, t1, t2);
-            translate(t1, 0, -0.72, 0);
-            mul(model, t1, t3);
-            mul(mvp, vp, model);
-            gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
-            gl.uniform3fv(u.glow.color, VIOLET);
-            gl.uniform1f(u.glow.intensity, 0.34 + amp * 0.5);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            quad(2.6, 1.05, 1.35, 1.30, -3.6, [0.44, 0.24, 0.85], 0.95, 1.6, 0.75);
+            quad(3.0, 1.2, -1.55, -0.15, -3.9, [0.30, 0.18, 0.66], 0.60, 1.7, -0.5);
+            quad(4.6, 2.1, 1.5, -0.35, -4.6, [0.22, 0.14, 0.54], 0.45, 1.7, -0.4);
+            quad(3.0, 3.0, 0.1, 0.55, -2.6, [0.52, 0.30, 1.0], 0.55 + amp * 0.35, 2.2, 0);
 
-            /* halo behind the crystal */
-            scaleM(t1, 1.9 + amp * 0.4, 1.9 + amp * 0.4, 1);
-            translate(t2, 0, 0.30, -0.8);
-            mul(model, t2, t1);
-            mul(mvp, vp, model);
-            gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
-            gl.uniform3fv(u.glow.color, [0.55, 0.35, 1.0]);
-            gl.uniform1f(u.glow.intensity, 0.55 + amp * 0.55);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            /* glow pool on the slab + light spill under the crystal */
+            quad(2.05 + amp * 0.2, 0.55 + amp * 0.08, 0, -0.34, 0.05, [0.72, 0.46, 1.0], 1.25 + amp * 0.6, 2.1, -1.3);
+            quad(0.60 + amp * 0.1, 0.42 + amp * 0.08, 0, -0.52, 0.02, [0.68, 0.42, 1.0], 0.75 + amp * 0.35, 2.4, 0);
 
-            /* bright bloom on the core itself */
-            scaleM(t1, 0.62 + amp * 0.3, 0.62 + amp * 0.3, 1);
-            translate(t2, 0, 0.30, 0.05);
-            mul(model, t2, t1);
-            mul(mvp, vp, model);
-            gl.uniformMatrix4fv(u.glow.mvp, false, mvp);
-            gl.uniform3fv(u.glow.color, [0.80, 0.58, 1.0]);
-            gl.uniform1f(u.glow.intensity, 1.20 + amp * 0.8);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-            /* crystal model matrix */
-            var sc = 1.00 + amp * 0.10;
-            translate(t1, 0, 0.30, 0);
+            /* crystal: vertex pointing down, gently floating */
+            var bob = Math.sin(t * 0.7) * 0.035;
+            var sc = 1.12 + amp * 0.06;
+            translate(t1, 0, 0.40 + bob, 0);
             rotY(t2, t * 0.22);
-            mul(model, t1, t2);
-            rotX(t2, 0.30 + Math.sin(t * 0.23) * 0.10);
-            mul(t3, model, t2);
-            scaleM(t1, sc, sc, sc);
-            mul(model, t3, t1);
+            mul(t3, t1, t2);
+            rotX(t2, 0.14 + Math.sin(t * 0.23) * 0.05);
+            mul(t1, t3, t2);
+            rotX(t2, 1.017);
+            mul(t3, t1, t2);
+            scaleM(t2, sc, sc, sc);
+            mul(model, t3, t2);
             mul(mvp, vp, model);
 
-            /* crystal body */
-            gl.enable(gl.DEPTH_TEST);
+            /* glass body */
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.useProgram(pFace);
             gl.uniformMatrix4fv(u.face.mvp, false, mvp);
@@ -483,55 +515,67 @@
             gl.uniformMatrix3fv(u.face.n3, false, mat3of(n3, model));
             gl.uniform1f(u.face.amp, amp);
             gl.uniform3fv(u.face.base, BASE);
-            gl.uniform3fv(u.face.edge, LIGHT);
+            gl.uniform3fv(u.face.edge, RIM);
             gl.bindBuffer(gl.ARRAY_BUFFER, bFaces);
             gl.enableVertexAttribArray(u.face.aPos);
-            gl.vertexAttribPointer(u.face.aPos, 3, gl.FLOAT, false, 24, 0);
+            gl.vertexAttribPointer(u.face.aPos, 3, gl.FLOAT, false, 36, 0);
             gl.enableVertexAttribArray(u.face.aNor);
-            gl.vertexAttribPointer(u.face.aNor, 3, gl.FLOAT, false, 24, 12);
-            gl.drawArrays(gl.TRIANGLES, 0, faceData.length / 6);
+            gl.vertexAttribPointer(u.face.aNor, 3, gl.FLOAT, false, 36, 12);
+            gl.enableVertexAttribArray(u.face.aBary);
+            gl.vertexAttribPointer(u.face.aBary, 3, gl.FLOAT, false, 36, 24);
+            gl.drawArrays(gl.TRIANGLES, 0, faceData.length / 9);
 
-            /* crystal edges */
+            /* bright facet edges */
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-            gl.useProgram(pWire);
-            gl.uniformMatrix4fv(u.wire.mvp, false, mvp);
-            gl.uniformMatrix4fv(u.wire.model, false, model);
-            gl.uniform1f(u.wire.time, t);
-            gl.uniform1f(u.wire.amp, amp);
-            gl.uniform1f(u.wire.disp, 0);
-            gl.uniform1f(u.wire.size, 1);
-            gl.uniform3fv(u.wire.color, [0.88, 0.76, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.9);
+            gl.useProgram(pLine);
+            gl.uniformMatrix4fv(u.line.mvp, false, mvp);
+            gl.uniformMatrix4fv(u.line.model, false, model);
+            gl.uniform1f(u.line.time, t);
+            gl.uniform1f(u.line.amp, amp);
+            gl.uniform1f(u.line.disp, 0);
+            gl.uniform1f(u.line.size, 1);
+            gl.uniform3fv(u.line.color, [0.88, 0.80, 1.0]);
+            gl.uniform1f(u.line.alpha, 0.85);
             gl.bindBuffer(gl.ARRAY_BUFFER, bEdges);
-            gl.enableVertexAttribArray(u.wire.aPos);
-            gl.vertexAttribPointer(u.wire.aPos, 3, gl.FLOAT, false, 12, 0);
-            gl.disableVertexAttribArray(u.wire.aSeed);
-            gl.vertexAttrib1f(u.wire.aSeed, 0.5);
+            gl.enableVertexAttribArray(u.line.aPos);
+            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 12, 0);
+            gl.disableVertexAttribArray(u.line.aSeed);
+            gl.vertexAttrib1f(u.line.aSeed, 0.5);
             gl.drawArrays(gl.LINES, 0, edgeData.length / 3);
 
-            /* glowing core */
-            translate(t1, 0, 0.30, 0);
-            rotY(t2, -t * 0.55);
-            mul(model, t1, t2);
-            rotX(t2, t * 0.31 + 0.4);
-            mul(t3, model, t2);
-            var cs = 0.80 + amp * 0.55;
-            scaleM(t1, cs, cs, cs);
-            mul(model, t3, t1);
+            /* glowing knot inside */
+            translate(t1, 0, 0.40 + bob, 0);
+            rotY(t2, -t * 0.45);
+            mul(t3, t1, t2);
+            rotX(t2, t * 0.28 + 0.35);
+            mul(t1, t3, t2);
+            var cs = 1.05 + amp * 0.22;
+            scaleM(t3, cs, cs, cs);
+            mul(model, t1, t3);
             mul(mvp, vp, model);
-            gl.uniformMatrix4fv(u.wire.mvp, false, mvp);
-            gl.uniformMatrix4fv(u.wire.model, false, model);
-            gl.uniform1f(u.wire.disp, 0.10 + amp * 0.24);
-            gl.uniform1f(u.wire.amp, amp);
-            gl.uniform3fv(u.wire.color, [0.86, 0.62, 1.0]);
-            gl.uniform1f(u.wire.alpha, 0.85);
+            gl.uniformMatrix4fv(u.line.mvp, false, mvp);
+            gl.uniformMatrix4fv(u.line.model, false, model);
+            gl.uniform1f(u.line.disp, 0.035 + amp * 0.10);
+            gl.uniform1f(u.line.amp, amp);
+            gl.uniform3fv(u.line.color, CORE);
+            gl.uniform1f(u.line.alpha, 1.0);
             gl.bindBuffer(gl.ARRAY_BUFFER, bCore);
-            gl.enableVertexAttribArray(u.wire.aPos);
-            gl.vertexAttribPointer(u.wire.aPos, 3, gl.FLOAT, false, 12, 0);
+            gl.enableVertexAttribArray(u.line.aPos);
+            gl.vertexAttribPointer(u.line.aPos, 3, gl.FLOAT, false, 12, 0);
             gl.bindBuffer(gl.ARRAY_BUFFER, bCoreSeed);
-            gl.enableVertexAttribArray(u.wire.aSeed);
-            gl.vertexAttribPointer(u.wire.aSeed, 1, gl.FLOAT, false, 4, 0);
+            gl.enableVertexAttribArray(u.line.aSeed);
+            gl.vertexAttribPointer(u.line.aSeed, 1, gl.FLOAT, false, 4, 0);
             gl.drawArrays(gl.LINES, 0, coreData.length / 3);
+
+            /* bloom burning out through the shell */
+            gl.useProgram(pGlow);
+            gl.bindBuffer(gl.ARRAY_BUFFER, bQuad);
+            gl.enableVertexAttribArray(u.glow.aPos);
+            gl.vertexAttribPointer(u.glow.aPos, 2, gl.FLOAT, false, 16, 0);
+            gl.enableVertexAttribArray(u.glow.aUv);
+            gl.vertexAttribPointer(u.glow.aUv, 2, gl.FLOAT, false, 16, 8);
+            quad(0.50 + amp * 0.08, 0.50 + amp * 0.08, 0, 0.40 + bob, 0.10, [0.92, 0.82, 1.0], 0.95 + amp * 0.4, 2.4, 0);
+            quad(1.30 + amp * 0.15, 1.30 + amp * 0.15, 0, 0.40 + bob, 0.02, [0.66, 0.36, 1.0], 1.05 + amp * 0.5, 1.8, 0);
 
             gl.disable(gl.DEPTH_TEST);
             gl.depthMask(true);
@@ -552,67 +596,44 @@
                 else raf = window.requestAnimationFrame(tick);
             }
         }
-
         function kick() {
-            if (disposed || !visible || reduced) return;
-            if (!raf && !timer) raf = window.requestAnimationFrame(tick);
-        }
-        function paint() {
-            if (disposed) return;
-            if (!t0) t0 = performance.now();
-            draw(reduced ? t0 + 1200 : performance.now());
+            if (disposed || !visible || raf) return;
+            raf = window.requestAnimationFrame(tick);
         }
 
-        var onVis = function () {
-            visible = !document.hidden;
-            if (visible) { last = 0; timer = 0; kick(); }
-            else if (timer) { window.clearTimeout(timer); timer = 0; }
-        };
-        document.addEventListener('visibilitychange', onVis);
-        window.addEventListener('resize', function () { paint(); kick(); });
-
-        var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-        if (mq) {
-            reduced = mq.matches;
-            var onMq = function (e) {
-                reduced = e.matches;
+        function onVis() {
+            if (document.hidden) {
+                if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
                 if (timer) { window.clearTimeout(timer); timer = 0; }
-                if (!reduced) kick(); else paint();
-            };
-            if (mq.addEventListener) mq.addEventListener('change', onMq);
-            else if (mq.addListener) mq.addListener(onMq);
+            } else if (visible) {
+                last = 0;
+                kick();
+            }
         }
+        document.addEventListener('visibilitychange', onVis);
 
-        var viz = {
-            setAnalyser: function (an) {
-                analyser = an || null;
-                if (an) {
-                    timeData = new Uint8Array(an.fftSize);
-                    freqData = new Uint8Array(an.frequencyBinCount);
-                } else {
-                    timeData = null; freqData = null;
-                }
-            },
-            setPlaying: function (on) { playing = !!on; if (playing) kick(); },
-            show: function () { visible = !document.hidden; last = 0; paint(); kick(); },
+        return {
+            setAnalyser: function (a) { analyser = a || null; freq = null; },
+            setPlaying: function (p) { playing = !!p; if (visible) kick(); },
+            show: function () { visible = true; sizeNow(); draw(t0 || 0); kick(); },
             hide: function () {
                 visible = false;
+                if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
                 if (timer) { window.clearTimeout(timer); timer = 0; }
             },
-            resize: function () { paint(); kick(); },
+            resize: function () { if (visible) { sizeNow(); draw(0); } },
             destroy: function () {
                 disposed = true;
+                visible = false;
                 if (raf) window.cancelAnimationFrame(raf);
                 if (timer) window.clearTimeout(timer);
-                raf = 0; timer = 0;
                 document.removeEventListener('visibilitychange', onVis);
+                try { gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {}
             },
-            info: function () { return { fps: Math.round(fps), amp: Math.round(amp * 100) / 100 }; }
+            info: function () {
+                return { amp: Math.round(amp * 100) / 100, fps: Math.round(fps), playing: playing, analyser: !!analyser, reduced: reduced };
+            }
         };
-
-        paint();
-        kick();
-        return viz;
     }
 
     window.QuranViz = { create: create };
