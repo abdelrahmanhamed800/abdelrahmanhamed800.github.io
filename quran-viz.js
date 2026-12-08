@@ -66,43 +66,39 @@
     }
 
     /* ---------- geometry ---------- */
-    function icosahedron(radius, subdiv) {
-        var t = (1 + Math.sqrt(5)) / 2;
-        var v = [
-            [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
-            [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-            [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]
+    /* Hexagonal gem: flat table on top, crown, girdle, and a pavilion
+       running down to a single point, the way the reference crystal reads. */
+    function hexGem() {
+        var rings = [
+            { y: 0.96, r: 0.50 },
+            { y: 0.34, r: 1.00 },
+            { y: -0.08, r: 1.18 }
         ];
-        var f = [
-            [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-            [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-            [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
-        ];
-        function norm(p) {
-            var l = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) || 1;
-            return [p[0] / l * radius, p[1] / l * radius, p[2] / l * radius];
-        }
-        var i;
-        for (i = 0; i < v.length; i++) v[i] = norm(v[i]);
-        for (var s = 0; s < subdiv; s++) {
-            var cache = {}, nf = [];
-            var mid = function (a, b) {
-                var key = a < b ? a + '_' + b : b + '_' + a;
-                if (cache[key] !== undefined) return cache[key];
-                var pa = v[a], pb = v[b];
-                v.push(norm([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2]));
-                cache[key] = v.length - 1;
-                return cache[key];
-            };
-            for (i = 0; i < f.length; i++) {
-                var a = f[i][0], b = f[i][1], c = f[i][2];
-                var ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-                nf.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+        var seg = 6, verts = [], faces = [], idx = [], i, j;
+        for (i = 0; i < rings.length; i++) {
+            var row = [];
+            for (j = 0; j < seg; j++) {
+                var a = (j / seg) * Math.PI * 2 + Math.PI / 6;
+                row.push(verts.length);
+                verts.push([Math.cos(a) * rings[i].r, rings[i].y, Math.sin(a) * rings[i].r]);
             }
-            f = nf;
+            idx.push(row);
         }
-        return { verts: v, faces: f };
+        var top = verts.length;
+        verts.push([0, rings[0].y, 0]);
+        for (j = 0; j < seg; j++) faces.push([top, idx[0][j], idx[0][(j + 1) % seg]]);
+        for (j = 0; j < seg; j++) {
+            var a0 = idx[0][j], a1 = idx[0][(j + 1) % seg], b0 = idx[1][j], b1 = idx[1][(j + 1) % seg];
+            faces.push([a0, b0, b1], [a0, b1, a1]);
+        }
+        for (j = 0; j < seg; j++) {
+            var c0 = idx[1][j], c1 = idx[1][(j + 1) % seg], d0 = idx[2][j], d1 = idx[2][(j + 1) % seg];
+            faces.push([c0, d0, d1], [c0, d1, c1]);
+        }
+        var apex = verts.length;
+        verts.push([0, -1.50, 0]);
+        for (j = 0; j < seg; j++) faces.push([idx[2][j], apex, idx[2][(j + 1) % seg]]);
+        return { verts: verts, faces: faces };
     }
 
     function faceBuffer(geo) {
@@ -116,6 +112,8 @@
             var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
             var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
             nx /= nl; ny /= nl; nz /= nl;
+            var cx = (A[0] + B[0] + C[0]) / 3, cy = (A[1] + B[1] + C[1]) / 3, cz = (A[2] + B[2] + C[2]) / 3;
+            if (nx * cx + ny * cy + nz * cz < 0) { nx = -nx; ny = -ny; nz = -nz; }
             var tri = [A, B, C];
             for (var j = 0; j < 3; j++) {
                 out[k++] = tri[j][0]; out[k++] = tri[j][1]; out[k++] = tri[j][2];
@@ -322,10 +320,10 @@
         var pGlow = program(gl, VS_GLOW, FS_GLOW);
         if (!pLine || !pFace || !pGlow) return null;
 
-        var geo = icosahedron(1.0, 0);
+        var geo = hexGem();
         var faceData = faceBuffer(geo);
         var edgeData = edgeBuffer(geo);
-        var coreData = knotBuffer(6, 240, 0.50, 0.26, 2, 3);
+        var coreData = knotBuffer(6, 240, 0.60, 0.28, 2, 3);
         var coreSeed = new Float32Array(coreData.length / 3);
         for (var i = 0; i < coreSeed.length; i++) coreSeed[i] = Math.random();
         var starData = starBuffer(340);
@@ -495,14 +493,12 @@
 
             /* crystal: vertex pointing down, gently floating */
             var bob = Math.sin(t * 0.7) * 0.035;
-            var sc = 1.12 + amp * 0.06;
-            translate(t1, 0, 0.40 + bob, 0);
+            var sc = 0.85 + amp * 0.05;
+            translate(t1, 0, 0.475 + bob, 0);
             rotY(t2, t * 0.22);
             mul(t3, t1, t2);
             rotX(t2, 0.14 + Math.sin(t * 0.23) * 0.05);
             mul(t1, t3, t2);
-            rotX(t2, 1.017);
-            mul(t3, t1, t2);
             scaleM(t2, sc, sc, sc);
             mul(model, t3, t2);
             mul(mvp, vp, model);
@@ -549,7 +545,7 @@
             mul(t3, t1, t2);
             rotX(t2, t * 0.28 + 0.35);
             mul(t1, t3, t2);
-            var cs = 1.05 + amp * 0.22;
+            var cs = 1.0 + amp * 0.20;
             scaleM(t3, cs, cs, cs);
             mul(model, t1, t3);
             mul(mvp, vp, model);
