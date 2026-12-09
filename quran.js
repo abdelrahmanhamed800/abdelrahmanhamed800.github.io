@@ -25,7 +25,17 @@
         { id: 'nasr', ar: 'أحمد عبد الرازق', en: 'Ahmed Abdel Razek', base: NASR_BASE, alt: NASR_ALT },
         // Yasser Al-Dosari and Muhammad Al-Luhaidan: mp3quran's murattal sets, all 114 surahs each.
         { id: 'dosari', ar: 'ياسر الدوسري', en: 'Yasser Al-Dosari', base: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', alt: {} },
-        { id: 'luhaidan', ar: 'محمد اللحيدان', en: 'Muhammad Al-Luhaidan', base: 'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/', alt: {} }
+        { id: 'luhaidan', ar: 'محمد اللحيدان', en: 'Muhammad Al-Luhaidan', base: 'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/', alt: {} },
+        // Added December 2026: mp3quran murattal sets, all 114 surahs each, every file checked.
+        { id: 'minshawi', ar: 'محمد صديق المنشاوي', en: 'Muhammad Al-Minshawi', base: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/', alt: {} },
+        { id: 'alafasy', ar: 'مشاري راشد العفاسي', en: 'Mishary Rashid Alafasy', base: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/', alt: {} },
+        { id: 'qatami', ar: 'ناصر القطامي', en: 'Nasser Al-Qatami', base: 'https://cdn.mp3quran.net/audio/nasser-qatami/r1/', alt: {} },
+        { id: 'juhani', ar: 'عبد الله الجهني', en: 'Abdullah Al-Juhani', base: 'https://cdn.mp3quran.net/audio/abdullah-juhani/r1/', alt: {} },
+        // way2quran sets (same host and path shape as Ahmed Abdel Razek above).
+        // Ahmed Kaseb's 099 is stored as 99.mp3 without the leading zero.
+        { id: 'kaseb', ar: 'أحمد كاسب', en: 'Ahmed Kaseb', base: 'https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/', alt: { 99: 'https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/99.mp3' } },
+        { id: 'abadh', ar: 'محمد عبادة', en: 'Muhammad Abadh', base: 'https://media.way2quran.com/muhammad-abadh/hafs-an-asim/', alt: {} },
+        { id: 'mutairi', ar: 'سليمان عبيد المطيري', en: 'Salman Obaid Al-Mutairi', base: 'https://media.way2quran.com/salman-obaid-al-mutairi/hafs-an-asim/', alt: {} }
     ];
     var STORE = 'quran.state';
     var DEFAULT_SURAH = 55;

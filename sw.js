@@ -1,7 +1,7 @@
 /* Service worker for abdelrahmanhamed800.github.io
    Pages are network-first, so a fresh course-files refresh is never hidden by the cache.
    Only same-origin static files are cached. Quran audio lives on other hosts and is never touched. */
-var CACHE = 'ah-site-v10';
+var CACHE = 'ah-site-v11';
 var SHELL = ['/pwa.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

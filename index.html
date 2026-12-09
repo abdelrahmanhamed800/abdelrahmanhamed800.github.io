@@ -368,7 +368,8 @@ footer p { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .liquid { margin: 14px 0 0; padding: 0; border: 0; background: none; }
 .liquid video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: none; mix-blend-mode: multiply;
   -webkit-mask-image: radial-gradient(closest-side, #000 50%, transparent 100%); mask-image: radial-gradient(closest-side, #000 50%, transparent 100%); }
-html[data-theme="dark"] .liquid video { mix-blend-mode: normal; }
+html[data-theme="dark"] .liquid video { mix-blend-mode: normal;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
 footer .credit { margin-top: 4px; font-size: 10px; opacity: .65; }
 footer .credit a { color: inherit; text-decoration: underline; }
 @media (min-width: 768px) { .liquid { width: 560px; max-width: 100%; } .liquid video { max-width: 100%; } }
@@ -476,6 +477,27 @@ html[data-theme="dark"] [data-brand="snapchat"] { --brand: #fffc00; }
       <source src="liquid-bmw.mp4" type="video/mp4">
     </video>
   </figure>
+  <script>
+  (function(){
+    var v = document.querySelector('.liquid video');
+    if (!v) return;
+    var ua = navigator.userAgent;
+    var webmOk = !/iPhone|iPad|iPod/.test(ua) && !(/Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR/.test(ua)) && v.canPlayType('video/webm; codecs="vp9"') !== '';
+    function pick(){
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      var src = dark ? (webmOk ? 'liquid-bmw-dark.webm' : 'liquid-bmw-dark.mp4') : 'liquid-bmw.mp4';
+      var poster = dark ? 'liquid-bmw-dark-poster.png' : 'liquid-bmw-poster.jpg';
+      if (v.getAttribute('data-src') === src) return;
+      v.setAttribute('data-src', src);
+      v.poster = poster;
+      v.src = src;
+      v.load();
+      var p = v.play(); if (p && p.catch) p.catch(function(){});
+    }
+    pick();
+    if (window.MutationObserver) new MutationObserver(pick).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  })();
+  </script>
     </div>
   </section>
 
@@ -738,7 +760,7 @@ html[data-theme="dark"] [data-brand="snapchat"] { --brand: #fffc00; }
 })();
 
 </script>
-<script src="quran.js?v=17" defer></script>
+<script src="quran.js?v=18" defer></script>
 <script src="clock.js?v=1" defer></script>
 <script src="pwa.js" defer></script>
 </body>
