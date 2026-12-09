@@ -123,6 +123,24 @@ self.addEventListener('fetch', function (e) {
         return;
     }
 
+    /* Count probes: the home page reads the real number of files, folders and
+       reciters from the pages themselves (?count=1). Always try the network first
+       so the number is current, and keep a copy so it still works offline. */
+    if (url.search.indexOf('count=1') > -1) {
+        e.respondWith(
+            fetch(req).then(function (res) {
+                if (res && res.ok) {
+                    var copy = res.clone();
+                    caches.open(CACHE).then(function (c) { c.put(req, copy); });
+                }
+                return res;
+            }).catch(function () {
+                return caches.match(req).then(function (hit) { return hit || Response.error(); });
+            })
+        );
+        return;
+    }
+
     var isPage = req.mode === 'navigate' || req.destination === 'document';
 
     if (isPage) {
