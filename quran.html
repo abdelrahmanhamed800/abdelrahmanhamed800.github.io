@@ -87,30 +87,32 @@ h1,h2,h3,p{margin:0}
   max-width:1080px;margin:0 auto;padding:clamp(16px,3vw,28px) var(--pad) 40px;
   display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.4vw,24px);
 }
-/* ---------- the page reads as two parts: recitations, then the sermons ---------- */
-.sec-head{
-  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+/* ---------- the library reads as two tabs: recitations, then the sermons ---------- */
+.tabs{
+  display:flex;gap:8px;
   padding-bottom:12px;border-bottom:1px dotted var(--border-2);
 }
-.sec-head h2{
-  font-family:var(--font-display);font-weight:800;
-  font-size:clamp(17px,4.4vw,22px);letter-spacing:-.01em;
+.tabs .tab{
+  flex:1 1 0;min-width:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:0 10px;
+  border:1px solid var(--border-2);border-radius:999px;background:transparent;
+  font-family:inherit;font-size:13px;font-weight:700;line-height:1.2;
+  color:var(--fg);white-space:nowrap;cursor:pointer;
+  transition:background .18s ease,color .18s ease,border-color .18s ease;
 }
-.sec-head span{font-size:11.5px;color:var(--muted);line-height:1.5;text-align:end}
-.sec-divider{height:0;border-top:1px dotted var(--border-2)}
-.qwrap:has(> .videos-card[hidden]) > .sec-divider{display:none}
-.qwrap > .sec-head{order:1}
-.qwrap > .player{order:2}
-.qwrap > .list-card{order:3}
-.qwrap > .sec-divider{order:4}
-.qwrap > .videos-card{order:5}
+.tabs .tab:hover{border-color:var(--red);color:var(--red)}
+.tabs .tab.is-active{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+html[data-theme="dark"] .tabs .tab.is-active{background:var(--red);border-color:var(--red);color:#fff}
+.tabs .tab:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.panel{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.4vw,24px);min-width:0}
+.panel[hidden]{display:none}
+.panel-hint{margin:0;font-size:11.5px;color:var(--muted);line-height:1.5}
 @media(min-width:900px){
-  .qwrap{grid-template-columns:392px minmax(0,1fr);align-items:start;gap:26px}
-  .qwrap > .sec-head{grid-column:1/-1;grid-row:1}
-  .qwrap > .player{grid-column:1;grid-row:2}
-  .qwrap > .list-card{grid-column:2;grid-row:2}
-  .qwrap > .sec-divider{grid-column:1/-1;grid-row:3}
-  .qwrap > .videos-card{grid-column:1/-1;grid-row:4}
+  #panel-rec{grid-template-columns:392px minmax(0,1fr);align-items:start;gap:26px}
+  #panel-rec > .panel-hint{grid-column:1/-1;grid-row:1}
+  #panel-rec > .player{grid-column:1;grid-row:2}
+  #panel-rec > .list-card{grid-column:2;grid-row:2}
 }
 
 /* ---------- player ---------- */
@@ -381,10 +383,14 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 
 <main class="qwrap">
 
-  <div class="sec-head" id="rec-head">
-    <h2 data-ar="التلاوات القرآنية" data-en="Quran recitations">التلاوات القرآنية</h2>
-    <span data-ar="المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد" data-en="The player, the reciters and all 114 surahs in one place">المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد</span>
+  <div class="tabs" role="tablist" id="lib-tabs" aria-label="أقسام المكتبة الإسلامية">
+    <button class="tab is-active" type="button" role="tab" id="tab-rec" aria-controls="panel-rec" aria-selected="true" data-tab="rec" data-ar="التلاوات القرآنية" data-en="Quran recitations">التلاوات القرآنية</button>
+    <button class="tab" type="button" role="tab" id="tab-serm" aria-controls="panel-serm" aria-selected="false" tabindex="-1" data-tab="serm" data-ar="الخطب والمحاضرات" data-en="Sermons and lectures">الخطب والمحاضرات</button>
   </div>
+
+  <div class="panel" id="panel-rec" role="tabpanel" aria-labelledby="tab-rec" tabindex="0">
+
+  <p class="panel-hint" data-ar="المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد" data-en="The player, the reciters and all 114 surahs in one place">المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد</p>
 
   <section class="player" aria-label="المشغّل">
     <div class="orb-wrap">
@@ -468,13 +474,6 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
     </div>
   </section>
 
-  <div class="sec-divider" aria-hidden="true"></div>
-
-  <!-- section 2: فيديوهات الشيوخ والقراء — fill #videos-mount, then drop the hidden attribute -->
-  <section class="videos-card" id="videos" aria-label="فيديوهات الشيوخ والقراء" hidden>
-    <div id="videos-mount"></div>
-  </section>
-
   <section class="list-card" aria-label="السور">
     <div class="search">
       <input id="q" type="search" placeholder="ابحث باسم السورة أو رقمها" aria-label="ابحث باسم السورة أو رقمها" data-ar-ph="ابحث باسم السورة أو رقمها" data-en-ph="Search by surah name or number" autocomplete="off" spellcheck="false">
@@ -484,6 +483,14 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
     <p class="empty" id="empty" hidden data-ar="مفيش سورة بالاسم ده" data-en="No surah with that name">مفيش سورة بالاسم ده</p>
   </section>
 
+  </div>
+
+  <div class="panel" id="panel-serm" role="tabpanel" aria-labelledby="tab-serm" tabindex="0" hidden>
+    <!-- the sermons card: fill #videos-mount, then drop the hidden attribute -->
+    <section class="videos-card" id="videos" aria-label="فيديوهات الشيوخ والقراء" hidden>
+      <div id="videos-mount"></div>
+    </section>
+  </div>
 </main>
 
 <p class="foot" data-ar-html='التلاوات من <a href="https://www.mp3quran.net" rel="noopener" dir="ltr">mp3quran.net</a> و <a href="https://way2quran.com" rel="noopener" dir="ltr">way2quran.com</a>.' data-en-html='Recitations from <a href="https://www.mp3quran.net" rel="noopener" dir="ltr">mp3quran.net</a> and <a href="https://way2quran.com" rel="noopener" dir="ltr">way2quran.com</a>.'>التلاوات من <a href="https://www.mp3quran.net" rel="noopener" dir="ltr">mp3quran.net</a> و <a href="https://way2quran.com" rel="noopener" dir="ltr">way2quran.com</a>.</p>
@@ -613,6 +620,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
     var audio = new Audio();
     audio.preload = 'auto';
     audio.setAttribute('playsinline', '');
+    window.__quranAudio = audio; /* the library tabs pause it when the recitations tab is left */
 
     /* ---------- build the reciter row ---------- */
     var recRow = $('rec-row');
@@ -1203,6 +1211,60 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 })();
 </script>
 <script src="/quran-videos.js?v=5" defer></script>
+<script>
+/* The library is two tabs. The choice lives in the URL hash so a link can open
+   the sermons tab and a reload keeps whichever tab was open. */
+(function () {
+  var bar = document.getElementById('lib-tabs');
+  if (!bar) return;
+  var tabs = [].slice.call(bar.querySelectorAll('[role="tab"]'));
+  var panels = { rec: document.getElementById('panel-rec'), serm: document.getElementById('panel-serm') };
+  if (!panels.rec || !panels.serm) return;
+
+  function current() { return location.hash === '#sermons' ? 'serm' : 'rec'; }
+
+  function paint(name) {
+    var isSerm = name === 'serm';
+    panels.rec.hidden = isSerm;
+    panels.serm.hidden = !isSerm;
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-tab') === name;
+      tabs[i].classList.toggle('is-active', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[i].tabIndex = on ? 0 : -1;
+    }
+    if (isSerm) {
+      var a = window.__quranAudio;
+      if (a && !a.paused) a.pause();
+    }
+  }
+
+  function show(name, move) {
+    paint(name);
+    try { history.replaceState(null, '', name === 'serm' ? '#sermons' : '#recitations'); } catch (e) {}
+    if (move) {
+      var y = bar.getBoundingClientRect().top + window.pageYOffset - 12;
+      if (window.scrollY > y) window.scrollTo(0, y);
+    }
+  }
+
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { show(t.getAttribute('data-tab'), true); });
+    t.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+      e.preventDefault();
+      var next = k === 'Home' ? 0 : k === 'End' ? tabs.length - 1
+        : (i + (k === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].focus();
+      show(tabs[next].getAttribute('data-tab'), true);
+    });
+  });
+
+  paint(current());
+  addEventListener('hashchange', function () { show(current(), true); });
+})();
+</script>
 </body>
 
 </html>
