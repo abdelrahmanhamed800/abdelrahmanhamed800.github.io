@@ -22,7 +22,10 @@
     var NASR_ALT = { 1: 'https://pub-099e6da140c84cee965d03954f5825d3.r2.dev/surah-001.mp3' };
     var RECITERS = [
         { id: 'sobhi', ar: 'إسلام صبحي', en: 'Islam Sobhi', base: BASE, alt: ALT },
-        { id: 'nasr', ar: 'أحمد عبد الرازق', en: 'Ahmed Abdel Razek', base: NASR_BASE, alt: NASR_ALT }
+        { id: 'nasr', ar: 'أحمد عبد الرازق', en: 'Ahmed Abdel Razek', base: NASR_BASE, alt: NASR_ALT },
+        // Yasser Al-Dosari and Muhammad Al-Luhaidan: mp3quran's murattal sets, all 114 surahs each.
+        { id: 'dosari', ar: 'ياسر الدوسري', en: 'Yasser Al-Dosari', base: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', alt: {} },
+        { id: 'luhaidan', ar: 'محمد اللحيدان', en: 'Muhammad Al-Luhaidan', base: 'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/', alt: {} }
     ];
     var STORE = 'quran.state';
     var DEFAULT_SURAH = 55;
