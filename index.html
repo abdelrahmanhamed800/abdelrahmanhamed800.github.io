@@ -869,53 +869,105 @@ if (location.pathname === '/' || location.pathname === '/index.html') {
 })();
 </script>
 <script>
-/* The three numbers in the stats strip are read from the pages they describe, so
-   they cannot drift: the reciter count comes from RECITERS in quran.html, the file
-   and folder counts from the Drive links in drive.html. The numbers written in the
-   markup above are today's values, kept as the fallback if the fetch fails. */
+/* The numbers in the stats strip, and every sentence on this page that names one, are
+   read from the pages they describe: the reciter count from RECITERS in quran.html, the
+   file and folder counts from the Drive links in drive.html. The numbers written in the
+   markup are today's values. They show at once, then get corrected in place as soon as
+   the fresh count arrives, so the page never waits on a fetch.
+   Each visit revalidates both pages with a conditional request: an unchanged page
+   answers 304 with no body, a changed one is recounted straight away. */
 (function(){
-  var KEY="ah-stats-v1", TTL=6*60*60*1000;
+  var KEY="ah-stats-v2";
+  var doc=document.documentElement;
   var elF=document.getElementById("stat-folders"),
       elN=document.getElementById("stat-files"),
       elR=document.getElementById("stat-rec");
-  function show(el,n){
-    if(!el||!(n>0)) return;
-    el.setAttribute("data-count",String(n));
-    el.textContent=n.toLocaleString("en-US");
+  var AR="ar-EG";
+
+  function arDigits(n){ return Number(n).toLocaleString(AR,{useGrouping:false}); }
+
+  /* One number, every sentence: whatever mentions "N قارئ", "N ملف" or "N فولدر"
+     in either language follows the real count. */
+  function sweep(r,n,f){
+    var rules=[];
+    if(r) rules.push({ar:/[\u0660-\u0669]+(\s*قارئ)/, en:/\d+(\s*reciters?)/, v:r});
+    if(n) rules.push({ar:/[\u0660-\u0669]+(\s*ملف)/, en:/\d+(\s*files?)/, v:n});
+    if(f) rules.push({ar:/[\u0660-\u0669]+(\s*فولدر)/, en:/\d+(\s*folders?)/, v:f});
+    if(!rules.length) return;
+    [].forEach.call(document.querySelectorAll("[data-ar]"),function(el){
+      var a=el.getAttribute("data-ar"), e=el.getAttribute("data-en")||"", hit=false;
+      rules.forEach(function(p){
+        if(p.ar.test(a)){ a=a.replace(p.ar, arDigits(p.v)+"$1"); hit=true; }
+        if(p.en.test(e)){ e=e.replace(p.en, String(p.v)+"$1"); }
+      });
+      if(hit){
+        el.setAttribute("data-ar",a);
+        el.setAttribute("data-en",e);
+        el.textContent=(doc.lang==="ar")?a:e;
+      }
+    });
+    [].forEach.call(document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]'),function(m){
+      var c=m.getAttribute("content")||"", hit=false;
+      rules.forEach(function(p){ if(p.ar.test(c)){ c=c.replace(p.ar, arDigits(p.v)+"$1"); hit=true; } });
+      if(hit) m.setAttribute("content",c);
+    });
   }
-  function apply(d){
+
+  function show(el,v){
+    if(!el||!(v>0)) return;
+    var was=el.getAttribute("data-count");
+    el.setAttribute("data-count",String(v));
+    el.textContent=String(v);
+    /* the counter animates for 1.2s after it comes into view; write again once it is
+       done so a correction that lands mid-animation still wins */
+    if(was!==String(v) && el.dataset.done) setTimeout(function(){ el.textContent=String(v); },1400);
+  }
+
+  function render(d){
     if(!d) return;
     show(elF,d.f); show(elN,d.n); show(elR,d.r);
+    sweep(d.r,d.n,d.f);
   }
-  function saved(){
-    try{
-      var raw=localStorage.getItem(KEY); if(!raw) return null;
-      var d=JSON.parse(raw);
-      if(!d||!d.t||(Date.now()-d.t)>TTL) return null;
-      return d;
-    }catch(e){ return null; }
+
+  function stored(){
+    try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; }
   }
-  function keep(d){
-    try{ d.t=Date.now(); localStorage.setItem(KEY,JSON.stringify(d)); }catch(e){}
+  function persist(d){
+    try{ localStorage.setItem(KEY,JSON.stringify(d)); }catch(e){}
   }
-  function get(url){
-    return fetch(url,{cache:"no-store"}).then(function(r){ return r.ok?r.text():""; }).catch(function(){ return ""; });
+  function revalidate(url,slot){
+    var h={}, rec=d[slot];
+    if(rec&&rec.etag) h["If-None-Match"]=rec.etag;
+    else if(rec&&rec.last) h["If-Modified-Since"]=rec.last;
+    return fetch(url,{cache:"no-store",headers:h}).then(function(r){
+      if(r.status===304) return null;
+      if(!r.ok) return null;
+      d[slot]={etag:r.headers.get("ETag")||"",last:r.headers.get("Last-Modified")||""};
+      return r.text();
+    }).catch(function(){ return null; });
   }
+
+  var d=stored()||{};
+  render(d);
+
   function refresh(){
-    var out={};
-    get("/quran.html?count=1").then(function(t){
-      var m=t.match(/var RECITERS\s*=\s*(\[[\s\S]*?\]);/);
-      if(m){ try{ out.r=JSON.parse(m[1]).length; }catch(e){} }
-      return get("/drive.html?count=1");
+    revalidate("/quran.html?count=1","q").then(function(t){
+      if(t){
+        var m=t.match(/var RECITERS\s*=\s*(\[[\s\S]*?\]);/);
+        if(m){ try{ d.r=JSON.parse(m[1]).length; }catch(e){} }
+      }
+      return revalidate("/drive.html?count=1","d");
     }).then(function(t){
-      var n=(t.match(/drive\.google\.com\/file\/d\//g)||[]).length;
-      var f=(t.match(/drive\.google\.com\/drive\/folders\//g)||[]).length;
-      if(n) out.n=n;
-      if(f) out.f=f;
-      if(out.n||out.r){ apply(out); keep(out); }
+      if(t){
+        d.n=(t.match(/drive\.google\.com\/file\/d\//g)||[]).length;
+        d.f=(t.match(/drive\.google\.com\/drive\/folders\//g)||[]).length;
+      }
+      d.t=Date.now();
+      persist(d);
+      render(d);
     }).catch(function(){});
   }
-  apply(saved());
+
   if(document.readyState==="complete") refresh();
   else window.addEventListener("load",refresh);
 })();
