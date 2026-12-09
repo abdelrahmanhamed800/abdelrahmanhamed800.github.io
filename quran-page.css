@@ -105,7 +105,8 @@ a { color: inherit; }
     box-shadow: inset 0 0 0 1px rgba(234, 245, 239, .16);
     transition: box-shadow .15s ease, transform .15s ease;
 }
-.rec .av .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.rec .av .ph { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* the initial is only a fallback under a photo that fails to load; the photo always covers it */
 .rec .av .ini { position: relative; z-index: 0; }
 .rec:hover .av { transform: translateY(-1px); }
 .rec[aria-pressed="true"] .av { box-shadow: 0 0 0 2px var(--green), 0 0 0 7px rgba(134, 205, 85, .16); }
