@@ -286,15 +286,30 @@
     if (state.open === card) state.open = null;
   }
 
-  /* the page swaps text on [data-ar]/[data-en] itself; only our own
-     generated strings need a nudge */
+  /* The page fills [data-ar] once, before this section exists, so our own
+     nodes need their text set here too: on the first build, on every rebuild,
+     and whenever the language switches. */
+  function fillText() {
+    var lang = document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar';
+    var els = document.querySelectorAll('#videos [data-ar]');
+    for (var i = 0; i < els.length; i++) {
+      var v = els[i].getAttribute('data-' + lang);
+      if (v != null && els[i].textContent !== v) els[i].textContent = v;
+    }
+  }
+
   var prevLang = window.__pvLang;
   window.__pvLang = function () {
     if (typeof prevLang === 'function') prevLang();
     if (!state.slug) renderPeople();
+    fillText();
   };
 
   renderPeople();
+  fillText();
   var section = document.getElementById('videos');
-  if (section) section.hidden = false;
+  if (section) {
+    if (window.MutationObserver) new MutationObserver(fillText).observe(section, { childList: true, subtree: true });
+    section.hidden = false;
+  }
 })();
