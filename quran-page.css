@@ -155,3 +155,10 @@ a { color: inherit; }
     .list-card { border-radius: 22px; }
     .now-ar { font-size: 27px; }
 }
+
+/* scrollbars inside the dark cards */
+.surahs, .rec-row { scrollbar-width: thin; scrollbar-color: rgba(158, 203, 187, .32) transparent; }
+.surahs::-webkit-scrollbar, .rec-row::-webkit-scrollbar { width: 8px; height: 8px; }
+.surahs::-webkit-scrollbar-track, .rec-row::-webkit-scrollbar-track { background: transparent; }
+.surahs::-webkit-scrollbar-thumb, .rec-row::-webkit-scrollbar-thumb { background: rgba(158, 203, 187, .26); border-radius: 8px; }
+.surahs::-webkit-scrollbar-thumb:hover, .rec-row::-webkit-scrollbar-thumb:hover { background: rgba(158, 203, 187, .45); }
