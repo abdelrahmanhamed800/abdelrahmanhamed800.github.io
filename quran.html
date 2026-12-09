@@ -5,9 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>القرآن — عبدالرحمن حامد </title>
-<meta name="description" content="استمع لكل سور القرآن الكريم بصوت ١٢ قارئ، في صفحة واحدة بسيطة.">
+<meta name="description" content="استمع لكل سور القرآن الكريم بصوت ١٣ قارئ، في صفحة واحدة بسيطة.">
 <meta property="og:title" content="القرآن — عبدالرحمن حامد">
-<meta property="og:description" content="استمع لكل سور القرآن الكريم بصوت ١٢ قارئ، في صفحة واحدة بسيطة.">
+<meta property="og:description" content="استمع لكل سور القرآن الكريم بصوت ١٣ قارئ، في صفحة واحدة بسيطة.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#F1E9E4">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -1121,5 +1121,22 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 
 </script>
 <script src="/study-gate.js?v=12"></script>
+<script>
+/* the reciter count in this page's own description follows the list actually on the page */
+(function () {
+    function sync() {
+        var n = document.querySelectorAll('.rec').length;
+        if (!n) return;
+        var ar = String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; });
+        var text = 'استمع لكل سور القرآن الكريم بصوت ' + ar + ' قارئ، في صفحة واحدة بسيطة.';
+        var m1 = document.querySelector('meta[name="description"]');
+        var m2 = document.querySelector('meta[property="og:description"]');
+        if (m1) m1.setAttribute('content', text);
+        if (m2) m2.setAttribute('content', text);
+    }
+    function boot() { sync(); setTimeout(sync, 900); setTimeout(sync, 2600); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
 </body>
 </html>
