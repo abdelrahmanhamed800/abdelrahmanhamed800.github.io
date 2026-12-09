@@ -373,9 +373,16 @@ html[lang="ar"] .contact-card h2{font-weight:800;line-height:1.25;letter-spacing
 .tels{list-style:none;padding:0;margin:1.6em 0 0;display:flex;flex-direction:column;align-items:center;gap:.55rem;position:relative;z-index:2}
 .tels li{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;justify-content:center}
 .tels .tel{margin-top:0}
-.copy-one{font:inherit;font-size:.76rem;line-height:1;padding:.45rem .85rem;border:1px solid var(--border-2);border-radius:999px;background:transparent;color:var(--muted);cursor:pointer;transition:color .25s,border-color .25s,background .25s}
-.copy-one:hover{color:var(--red);border-color:var(--red)}
-.copy-one:active{transform:translateY(1px)}
+.tels .copy-one{
+  font:inherit;font-size:.76rem;font-weight:600;line-height:1;
+  padding:.55rem 1rem;border-radius:999px;
+  background:var(--fg);color:var(--bg);border:1.5px solid var(--fg);
+  cursor:pointer;letter-spacing:.02em;
+  box-shadow:0 2px 0 rgba(0,0,0,.22);
+  transition:background .25s,color .25s,border-color .25s;
+}
+.tels .copy-one:hover{background:var(--red);border-color:var(--red);color:#fff}
+.tels .copy-one:active{transform:translateY(1px);box-shadow:none}
 
 /* footer */
 footer{padding-block:clamp(34px,5vw,60px) 40px}
@@ -588,9 +595,9 @@ html[dir="ltr"] .nav-inner{flex-direction:row-reverse}
     </div>
 
     <div class="stats rv d2">
-      <div class="stat"><b data-count="7">7</b><span data-ar="فولدر على الدرايف" data-en="folders on Drive">فولدر على الدرايف</span></div>
-      <div class="stat"><b data-count="906">906</b><span data-ar="ملف جوه الفولدرات" data-en="files inside them">ملف جوه الفولدرات</span></div>
-      <div class="stat"><b data-count="12">12</b><span data-ar="قارئ في صفحة القرآن" data-en="reciters on the Quran page">قارئ في صفحة القرآن</span></div>
+      <div class="stat"><b id="stat-folders" data-count="7">7</b><span data-ar="فولدر على الدرايف" data-en="folders on Drive">فولدر على الدرايف</span></div>
+      <div class="stat"><b id="stat-files" data-count="910">910</b><span data-ar="ملف جوه الفولدرات" data-en="files inside them">ملف جوه الفولدرات</span></div>
+      <div class="stat"><b id="stat-rec" data-count="13">13</b><span data-ar="قارئ في صفحة القرآن" data-en="reciters on the Quran page">قارئ في صفحة القرآن</span></div>
     </div>
   </div>
 
@@ -859,6 +866,58 @@ if (location.pathname === '/' || location.pathname === '/index.html') {
   function burst() { top(); [40, 120, 300, 700, 1400].forEach(function (ms) { setTimeout(top, ms); }); }
   if (document.readyState === 'complete') burst(); else addEventListener('load', burst);
   addEventListener('pageshow', function (e) { if (e.persisted) { top(); setTimeout(top, 120); } else { burst(); } });
+})();
+</script>
+<script>
+/* The three numbers in the stats strip are read from the pages they describe, so
+   they cannot drift: the reciter count comes from RECITERS in quran.html, the file
+   and folder counts from the Drive links in drive.html. The numbers written in the
+   markup above are today's values, kept as the fallback if the fetch fails. */
+(function(){
+  var KEY="ah-stats-v1", TTL=6*60*60*1000;
+  var elF=document.getElementById("stat-folders"),
+      elN=document.getElementById("stat-files"),
+      elR=document.getElementById("stat-rec");
+  function show(el,n){
+    if(!el||!(n>0)) return;
+    el.setAttribute("data-count",String(n));
+    el.textContent=n.toLocaleString("en-US");
+  }
+  function apply(d){
+    if(!d) return;
+    show(elF,d.f); show(elN,d.n); show(elR,d.r);
+  }
+  function saved(){
+    try{
+      var raw=localStorage.getItem(KEY); if(!raw) return null;
+      var d=JSON.parse(raw);
+      if(!d||!d.t||(Date.now()-d.t)>TTL) return null;
+      return d;
+    }catch(e){ return null; }
+  }
+  function keep(d){
+    try{ d.t=Date.now(); localStorage.setItem(KEY,JSON.stringify(d)); }catch(e){}
+  }
+  function get(url){
+    return fetch(url,{cache:"no-store"}).then(function(r){ return r.ok?r.text():""; }).catch(function(){ return ""; });
+  }
+  function refresh(){
+    var out={};
+    get("/quran.html?count=1").then(function(t){
+      var m=t.match(/var RECITERS\s*=\s*(\[[\s\S]*?\]);/);
+      if(m){ try{ out.r=JSON.parse(m[1]).length; }catch(e){} }
+      return get("/drive.html?count=1");
+    }).then(function(t){
+      var n=(t.match(/drive\.google\.com\/file\/d\//g)||[]).length;
+      var f=(t.match(/drive\.google\.com\/drive\/folders\//g)||[]).length;
+      if(n) out.n=n;
+      if(f) out.f=f;
+      if(out.n||out.r){ apply(out); keep(out); }
+    }).catch(function(){});
+  }
+  apply(saved());
+  if(document.readyState==="complete") refresh();
+  else window.addEventListener("load",refresh);
 })();
 </script>
 </body>
