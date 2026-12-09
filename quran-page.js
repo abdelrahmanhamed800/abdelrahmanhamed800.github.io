@@ -1,0 +1,264 @@
+/* Quran page — dark green, reference-inspired. Standalone page, no dependency on quran.js. */
+(function () {
+    'use strict';
+
+    var SURAHS = [[1, "الفاتحة", "Al-Faatiha", 7], [2, "البقرة", "Al-Baqara", 286], [3, "آل عمران", "Aal-i-Imraan", 200], [4, "النساء", "An-Nisaa", 176], [5, "المائدة", "Al-Maaida", 120], [6, "الأنعام", "Al-An'aam", 165], [7, "الأعراف", "Al-A'raaf", 206], [8, "الأنفال", "Al-Anfaal", 75], [9, "التوبة", "At-Tawba", 129], [10, "يونس", "Yunus", 109], [11, "هود", "Hud", 123], [12, "يوسف", "Yusuf", 111], [13, "الرعد", "Ar-Ra'd", 43], [14, "إبراهيم", "Ibrahim", 52], [15, "الحجر", "Al-Hijr", 99], [16, "النحل", "An-Nahl", 128], [17, "الإسراء", "Al-Israa", 111], [18, "الكهف", "Al-Kahf", 110], [19, "مريم", "Maryam", 98], [20, "طه", "Taa-Haa", 135], [21, "الأنبياء", "Al-Anbiyaa", 112], [22, "الحج", "Al-Hajj", 78], [23, "المؤمنون", "Al-Muminoon", 118], [24, "النور", "An-Noor", 64], [25, "الفرقان", "Al-Furqaan", 77], [26, "الشعراء", "Ash-Shu'araa", 227], [27, "النمل", "An-Naml", 93], [28, "القصص", "Al-Qasas", 88], [29, "العنكبوت", "Al-Ankaboot", 69], [30, "الروم", "Ar-Room", 60], [31, "لقمان", "Luqman", 34], [32, "السجدة", "As-Sajda", 30], [33, "الأحزاب", "Al-Ahzaab", 73], [34, "سبأ", "Saba", 54], [35, "فاطر", "Faatir", 45], [36, "يس", "Yaseen", 83], [37, "الصافات", "As-Saaffaat", 182], [38, "ص", "Saad", 88], [39, "الزمر", "Az-Zumar", 75], [40, "غافر", "Ghafir", 85], [41, "فصلت", "Fussilat", 54], [42, "الشورى", "Ash-Shura", 53], [43, "الزخرف", "Az-Zukhruf", 89], [44, "الدّخان", "Ad-Dukhaan", 59], [45, "الجاثية", "Al-Jaathiya", 37], [46, "الأحقاف", "Al-Ahqaf", 35], [47, "محمد", "Muhammad", 38], [48, "الفتح", "Al-Fath", 29], [49, "الحجرات", "Al-Hujuraat", 18], [50, "ق", "Qaaf", 45], [51, "الذاريات", "Adh-Dhaariyat", 60], [52, "الطور", "At-Tur", 49], [53, "النجم", "An-Najm", 62], [54, "القمر", "Al-Qamar", 55], [55, "الرحمن", "Ar-Rahmaan", 78], [56, "الواقعة", "Al-Waaqia", 96], [57, "الحديد", "Al-Hadid", 29], [58, "المجادلة", "Al-Mujaadila", 22], [59, "الحشر", "Al-Hashr", 24], [60, "الممتحنة", "Al-Mumtahana", 13], [61, "الصف", "As-Saff", 14], [62, "الجمعة", "Al-Jumu'a", 11], [63, "المنافقون", "Al-Munaafiqoon", 11], [64, "التغابن", "At-Taghaabun", 18], [65, "الطلاق", "At-Talaaq", 12], [66, "التحريم", "At-Tahrim", 12], [67, "الملك", "Al-Mulk", 30], [68, "القلم", "Al-Qalam", 52], [69, "الحاقة", "Al-Haaqqa", 52], [70, "المعارج", "Al-Ma'aarij", 44], [71, "نوح", "Nooh", 28], [72, "الجن", "Al-Jinn", 28], [73, "المزمل", "Al-Muzzammil", 20], [74, "المدثر", "Al-Muddaththir", 56], [75, "القيامة", "Al-Qiyaama", 40], [76, "الإنسان", "Al-Insaan", 31], [77, "المرسلات", "Al-Mursalaat", 50], [78, "النبأ", "An-Naba", 40], [79, "النازعات", "An-Naazi'aat", 46], [80, "عبس", "Abasa", 42], [81, "التكوير", "At-Takwir", 29], [82, "الإنفطار", "Al-Infitaar", 19], [83, "المطففين", "Al-Mutaffifin", 36], [84, "الإنشقاق", "Al-Inshiqaaq", 25], [85, "البروج", "Al-Burooj", 22], [86, "الطارق", "At-Taariq", 17], [87, "الأعلى", "Al-A'laa", 19], [88, "الغاشية", "Al-Ghaashiya", 26], [89, "الفجر", "Al-Fajr", 30], [90, "البلد", "Al-Balad", 20], [91, "الشمس", "Ash-Shams", 15], [92, "الليل", "Al-Lail", 21], [93, "الضحى", "Ad-Dhuhaa", 11], [94, "الشرح", "Ash-Sharh", 8], [95, "التين", "At-Tin", 8], [96, "العلق", "Al-Alaq", 19], [97, "القدر", "Al-Qadr", 5], [98, "البينة", "Al-Bayyina", 8], [99, "الزلزلة", "Az-Zalzala", 8], [100, "العاديات", "Al-Aadiyaat", 11], [101, "القارعة", "Al-Qaari'a", 11], [102, "التكاثر", "At-Takaathur", 8], [103, "العصر", "Al-Asr", 3], [104, "الهمزة", "Al-Humaza", 9], [105, "الفيل", "Al-Fil", 5], [106, "قريش", "Quraish", 4], [107, "الماعون", "Al-Maa'un", 7], [108, "الكوثر", "Al-Kawthar", 3], [109, "الكافرون", "Al-Kaafiroon", 6], [110, "النصر", "An-Nasr", 3], [111, "المسد", "Al-Masad", 5], [112, "الإخلاص", "Al-Ikhlaas", 4], [113, "الفلق", "Al-Falaq", 5], [114, "الناس", "An-Naas", 6]];
+    var RECITERS = [{"id": "sobhi", "ar": "إسلام صبحي", "en": "Islam Sobhi", "base": "https://cdn.mp3quran.net/audio/islam-sobhi/r1/", "alt": {"37": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/037.mp3", "39": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/039.mp3", "40": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/040.mp3", "45": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/045.mp3", "65": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/065.mp3", "109": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/109.mp3", "112": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3"}}, {"id": "nasr", "ar": "أحمد عبد الرازق", "en": "Ahmed Abdel Razek", "base": "https://media.way2quran.com/ahmed-nasr/hafs-an-asim/", "alt": {"1": "https://pub-099e6da140c84cee965d03954f5825d3.r2.dev/surah-001.mp3"}}, {"id": "dosari", "ar": "ياسر الدوسري", "en": "Yasser Al-Dosari", "base": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/", "alt": {}}, {"id": "luhaidan", "ar": "محمد اللحيدان", "en": "Muhammad Al-Luhaidan", "base": "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/", "alt": {}}, {"id": "minshawi", "ar": "محمد صديق المنشاوي", "en": "Muhammad Al-Minshawi", "base": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/", "alt": {}}, {"id": "alafasy", "ar": "مشاري راشد العفاسي", "en": "Mishary Rashid Alafasy", "base": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/", "alt": {}}, {"id": "qatami", "ar": "ناصر القطامي", "en": "Nasser Al-Qatami", "base": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/", "alt": {}}, {"id": "juhani", "ar": "عبد الله الجهني", "en": "Abdullah Al-Juhani", "base": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/", "alt": {}}, {"id": "kaseb", "ar": "أحمد كاسب", "en": "Ahmed Kaseb", "base": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/", "alt": {"99": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/99.mp3"}}, {"id": "abadh", "ar": "محمد عبادة", "en": "Muhammad Abadh", "base": "https://media.way2quran.com/muhammad-abadh/hafs-an-asim/", "alt": {}}, {"id": "mutairi", "ar": "سليمان عبيد المطيري", "en": "Salman Obaid Al-Mutairi", "base": "https://media.way2quran.com/salman-obaid-al-mutairi/hafs-an-asim/", "alt": {}}];
+    var STORE = 'quran.page';
+    var state = { r: 0, n: 55, t: 0, loop: false };
+
+    function $(id) { return document.getElementById(id); }
+    function byNum(n) { for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i][0] === n) return SURAHS[i]; return SURAHS[0]; }
+    function reciter() { return RECITERS[state.r] || RECITERS[0]; }
+    function srcFor(n) {
+        var r = reciter(), alt = r.alt || {};
+        if (alt[n]) return alt[n];
+        var id = n < 100 ? (n < 10 ? '00' + n : '0' + n) : '' + n;
+        return r.base + id + '.mp3';
+    }
+    function fmt(s) {
+        if (!isFinite(s) || s < 0) s = 0;
+        s = Math.floor(s);
+        var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+        var mm = (h ? (m < 10 ? '0' + m : m) : m) + ':' + (x < 10 ? '0' + x : x);
+        return h ? h + ':' + mm : mm;
+    }
+    function save() {
+        try { localStorage.setItem(STORE, JSON.stringify({ r: state.r, n: state.n, t: Math.round(audio.currentTime || 0), loop: state.loop })); } catch (e) {}
+    }
+    function restore() {
+        try {
+            var raw = localStorage.getItem(STORE);
+            if (!raw) return;
+            var v = JSON.parse(raw);
+            if (typeof v.r === 'number' && v.r >= 0 && v.r < RECITERS.length) state.r = v.r;
+            if (typeof v.n === 'number' && byNum(v.n)[0] === v.n) state.n = v.n;
+            if (typeof v.t === 'number' && v.t > 0) state.t = v.t;
+            if (v.loop) state.loop = true;
+        } catch (e) {}
+    }
+
+    /* ---------- audio ---------- */
+    var audio = new Audio();
+    audio.preload = 'auto';
+    audio.setAttribute('playsinline', '');
+
+    /* ---------- build the reciter row ---------- */
+    var recRow = $('rec-row');
+    function buildReciters() {
+        recRow.innerHTML = '';
+        RECITERS.forEach(function (r, i) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'rec';
+            b.setAttribute('aria-pressed', i === state.r ? 'true' : 'false');
+            b.setAttribute('data-i', i);
+            b.innerHTML = '<span class="av"><img class="ph" src="img/reciters/' + r.id + '.jpg" alt="' + r.ar + '" width="54" height="54" loading="lazy" decoding="async"><span class="ini" aria-hidden="true">' + r.ar.trim().charAt(0) + '</span></span><span class="nm">' + r.ar + '</span>';
+            var ph = b.querySelector('.ph');
+            ph.addEventListener('error', function () { this.style.display = 'none'; });
+            b.addEventListener('click', function () { chooseReciter(i); });
+            recRow.appendChild(b);
+        });
+    }
+    function markReciter() {
+        var items = recRow.querySelectorAll('.rec');
+        for (var i = 0; i < items.length; i++) items[i].setAttribute('aria-pressed', Number(items[i].getAttribute('data-i')) === state.r ? 'true' : 'false');
+    }
+    function chooseReciter(i) {
+        if (i === state.r) return;
+        var t = audio.currentTime || 0;
+        state.r = i;
+        mountSurah(state.n, t, true);
+        save();
+        markReciter();
+    }
+
+    /* ---------- surah list ---------- */
+    var listEl = $('surahs');
+    var qEl = $('q');
+    function buildList() {
+        var frag = document.createDocumentFragment();
+        SURAHS.forEach(function (s) {
+            var li = document.createElement('li');
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'srow';
+            b.setAttribute('data-n', s[0]);
+            b.innerHTML = '<span class="snum">' + s[0] + '</span>' +
+                '<span class="t"><b>' + s[1] + '</b><span>' + s[2] + ' · ' + s[3] + ' آية</span></span>' +
+                '<span class="script">' + s[1] + '</span>';
+            b.addEventListener('click', function () { pick(s[0]); });
+            li.appendChild(b);
+            frag.appendChild(li);
+        });
+        listEl.innerHTML = '';
+        listEl.appendChild(frag);
+    }
+    function markCurrent() {
+        var items = listEl.querySelectorAll('.srow');
+        for (var i = 0; i < items.length; i++) {
+            if (Number(items[i].getAttribute('data-n')) === state.n) items[i].setAttribute('aria-current', 'true');
+            else items[i].removeAttribute('aria-current');
+        }
+    }
+    function filter() {
+        var q = (qEl.value || '').trim();
+        var items = listEl.querySelectorAll('.srow');
+        var shown = 0;
+        for (var i = 0; i < items.length; i++) {
+            var s = byNum(Number(items[i].getAttribute('data-n')));
+            var hit = !q || s[1].indexOf(q) !== -1 || String(s[0]) === q || s[2].toLowerCase().indexOf(q.toLowerCase()) !== -1;
+            items[i].parentNode.hidden = !hit;
+            if (hit) shown++;
+        }
+        $('empty').hidden = shown > 0;
+    }
+
+    /* ---------- waveform ---------- */
+    var wave = $('wave');
+    var profile = [];
+    function seedProfile(n) {
+        profile = [];
+        var s = n * 7919 + 104729;
+        for (var i = 0; i < 84; i++) {
+            s = (s * 9301 + 49297) % 233280;
+            var v = s / 233280;
+            profile.push(0.22 + 0.78 * (0.35 * v + 0.65 * Math.abs(Math.sin(i * 0.7 + n))));
+        }
+    }
+    function drawWave(progress) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = wave.clientWidth, h = wave.clientHeight;
+        if (!w || !h) return;
+        if (wave.width !== Math.round(w * dpr) || wave.height !== Math.round(h * dpr)) {
+            wave.width = Math.round(w * dpr);
+            wave.height = Math.round(h * dpr);
+        }
+        var ctx = wave.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        var n = profile.length, gap = 2, bw = Math.max(1.5, (w - gap * (n - 1)) / n);
+        var played = Math.round(progress * n);
+        for (var i = 0; i < n; i++) {
+            var bh = Math.max(3, profile[i] * h * 0.92);
+            var x = w - (i * (bw + gap) + bw);
+            ctx.fillStyle = i < played ? (i < n * 0.5 ? '#e8963f' : '#f0b95a') : 'rgba(158,203,187,.22)';
+            var y = (h - bh) / 2;
+            if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, bw, bh, bw / 2); ctx.fill(); }
+            else ctx.fillRect(x, y, bw, bh);
+        }
+    }
+    wave.addEventListener('click', function (ev) {
+        if (!isFinite(audio.duration)) return;
+        var rect = wave.getBoundingClientRect();
+        var p = (rect.right - ev.clientX) / rect.width;
+        p = Math.max(0, Math.min(1, p));
+        audio.currentTime = p * audio.duration;
+        syncTime();
+    });
+
+    /* ---------- ring + labels ---------- */
+    var ringEl = $('ring-progress');
+    var RING_R = 186, RING_C = 2 * Math.PI * RING_R;
+    if (ringEl) {
+        ringEl.setAttribute('stroke-dasharray', RING_C.toFixed(1));
+        ringEl.setAttribute('stroke-dashoffset', RING_C.toFixed(1));
+    }
+    function syncTime() {
+        var d = audio.duration || 0, c = audio.currentTime || 0;
+        var p = d ? c / d : 0;
+        if (ringEl) ringEl.setAttribute('stroke-dashoffset', (RING_C * (1 - p)).toFixed(1));
+        drawWave(p);
+        $('t-cur').textContent = fmt(c);
+        $('t-dur').textContent = d ? fmt(d) : '--:--';
+    }
+    function syncPlay() {
+        var on = !audio.paused;
+        var badge = $('play-badge');
+        badge.classList.toggle('is-on', on);
+        badge.setAttribute('aria-label', on ? 'إيقاف' : 'تشغيل');
+        document.body.classList.toggle('is-playing', on);
+    }
+    function paint() {
+        var s = byNum(state.n);
+        $('now-en').textContent = s[2];
+        $('now-ar').textContent = 'سورة ' + s[1];
+        $('now-sub').textContent = 'آيات مُتلوة بصوت ' + reciter().ar;
+        document.title = 'سورة ' + s[1] + ' — عبدالرحمن حامد';
+        markCurrent();
+        markReciter();
+    }
+
+    /* ---------- loading a surah ---------- */
+    function mountSurah(n, at, keepPlaying) {
+        var wasPlaying = keepPlaying || !audio.paused;
+        state.n = n;
+        seedProfile(n);
+        paint();
+        audio.src = srcFor(n);
+        if (at > 0) {
+            var seek = function () { try { audio.currentTime = at; } catch (e) {} audio.removeEventListener('loadedmetadata', seek); syncTime(); };
+            audio.addEventListener('loadedmetadata', seek);
+        }
+        syncTime();
+        if (wasPlaying) play();
+    }
+    function play() {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {});
+    }
+    function pick(n) {
+        mountSurah(n, 0, true);
+        play();
+        save();
+    }
+
+    /* ---------- controls ---------- */
+    $('play-badge').addEventListener('click', function () {
+        if (audio.paused) play(); else audio.pause();
+    });
+    $('btn-prev').addEventListener('click', function () { pick(state.n > 1 ? state.n - 1 : 114); });
+    $('btn-next').addEventListener('click', function () { pick(state.n < 114 ? state.n + 1 : 1); });
+    $('btn-loop').addEventListener('click', function () {
+        state.loop = !state.loop;
+        audio.loop = state.loop;
+        this.setAttribute('aria-pressed', state.loop ? 'true' : 'false');
+        this.classList.toggle('is-on', state.loop);
+        save();
+    });
+
+    audio.addEventListener('play', syncPlay);
+    audio.addEventListener('pause', function () { syncPlay(); save(); });
+    audio.addEventListener('timeupdate', syncTime);
+    audio.addEventListener('loadedmetadata', syncTime);
+    audio.addEventListener('ended', function () {
+        if (state.loop) return;
+        if (state.n < 114) pick(state.n + 1); else syncPlay();
+    });
+    audio.addEventListener('error', function () {
+        $('now-sub').textContent = 'مش قادر أحمل التلاوة، جرّب تاني';
+    });
+    qEl.addEventListener('input', filter);
+    window.addEventListener('resize', function () { drawWave(audio.duration ? audio.currentTime / audio.duration : 0); });
+    document.addEventListener('keydown', function (e) {
+        if (e.target && /input|textarea/i.test(e.target.tagName)) return;
+        if (e.code === 'Space') { e.preventDefault(); if (audio.paused) play(); else audio.pause(); }
+    });
+
+    /* ---------- boot ---------- */
+    restore();
+    buildReciters();
+    buildList();
+    seedProfile(state.n);
+    audio.loop = state.loop;
+    $('btn-loop').setAttribute('aria-pressed', state.loop ? 'true' : 'false');
+    $('btn-loop').classList.toggle('is-on', state.loop);
+    paint();
+    audio.src = srcFor(state.n);
+    if (state.t > 0) {
+        audio.addEventListener('loadedmetadata', function () { try { audio.currentTime = state.t; } catch (e) {} syncTime(); });
+    }
+    syncPlay();
+    syncTime();
+    requestAnimationFrame(function () { syncTime(); });
+})();
