@@ -87,12 +87,30 @@ h1,h2,h3,p{margin:0}
   max-width:1080px;margin:0 auto;padding:clamp(16px,3vw,28px) var(--pad) 40px;
   display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.4vw,24px);
 }
+/* ---------- the page reads as two parts: recitations, then the sermons ---------- */
+.sec-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  padding-bottom:12px;border-bottom:1px dotted var(--border-2);
+}
+.sec-head h2{
+  font-family:var(--font-display);font-weight:800;
+  font-size:clamp(17px,4.4vw,22px);letter-spacing:-.01em;
+}
+.sec-head span{font-size:11.5px;color:var(--muted);line-height:1.5;text-align:end}
+.sec-divider{height:0;border-top:1px dotted var(--border-2)}
+.qwrap:has(> .videos-card[hidden]) > .sec-divider{display:none}
+.qwrap > .sec-head{order:1}
+.qwrap > .player{order:2}
+.qwrap > .list-card{order:3}
+.qwrap > .sec-divider{order:4}
+.qwrap > .videos-card{order:5}
 @media(min-width:900px){
   .qwrap{grid-template-columns:392px minmax(0,1fr);align-items:start;gap:26px}
-  /* the page has three parts: player + surah list on the first row, videos under them */
-  .qwrap > .player{grid-column:1;grid-row:1}
-  .qwrap > .list-card{grid-column:2;grid-row:1}
-  .qwrap > .videos-card{grid-column:1/-1;grid-row:2}
+  .qwrap > .sec-head{grid-column:1/-1;grid-row:1}
+  .qwrap > .player{grid-column:1;grid-row:2}
+  .qwrap > .list-card{grid-column:2;grid-row:2}
+  .qwrap > .sec-divider{grid-column:1/-1;grid-row:3}
+  .qwrap > .videos-card{grid-column:1/-1;grid-row:4}
 }
 
 /* ---------- player ---------- */
@@ -363,6 +381,11 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 
 <main class="qwrap">
 
+  <div class="sec-head" id="rec-head">
+    <h2 data-ar="التلاوات القرآنية" data-en="Quran recitations">التلاوات القرآنية</h2>
+    <span data-ar="المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد" data-en="The player, the reciters and all 114 surahs in one place">المشغّل والقرّاء وقائمة السور، كاملة في مكان واحد</span>
+  </div>
+
   <section class="player" aria-label="المشغّل">
     <div class="orb-wrap">
       <svg class="orb" viewBox="0 0 400 400" role="img" aria-label="مصحف مفتوح">
@@ -444,6 +467,8 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
       <div class="dl-acts" id="dl-acts"></div>
     </div>
   </section>
+
+  <div class="sec-divider" aria-hidden="true"></div>
 
   <!-- section 2: فيديوهات الشيوخ والقراء — fill #videos-mount, then drop the hidden attribute -->
   <section class="videos-card" id="videos" aria-label="فيديوهات الشيوخ والقراء" hidden>
