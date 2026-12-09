@@ -6,7 +6,7 @@ name: Refresh course files
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 minutes (GitHub can delay a scheduled run by a few minutes)
+    - cron: "*/10 * * * *"   # every 10 minutes (GitHub can delay a scheduled run)
   workflow_dispatch: {}
 
 permissions:
