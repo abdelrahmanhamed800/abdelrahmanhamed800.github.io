@@ -8,7 +8,7 @@ batch of videos so the page can load a person's list in pages.
 Nothing here ever empties a person's list: if a channel cannot be read, the
 files already committed are left exactly as they are.
 """
-import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,7 @@ CTX = {"client": {"clientName": "WEB", "clientVersion": "2.20240101.00.00", "hl"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
 CHUNK = 60          # videos per page file
-CHECKS_PER_RUN = 60 # newest unchecked videos verified per person per run
+CHECKS_PER_RUN = 40 # newest unchecked videos verified per person per run
 MAX_PAGES = 500     # hard stop, keeps a runaway channel from hammering the API
 
 PEOPLE = [
@@ -33,7 +33,6 @@ PEOPLE = [
     ("gaber-baghdadi",    "جابر بغدادي",       "Gaber Baghdadi",      "UCRta7NfnutI6bP7FQSin1ag"),
     ("amr-khaled",        "عمرو خالد",         "Amr Khaled",          "UCjxcF4A7pCyWsuJcZOymF_g"),
     ("alaa-hamed",        "علاء حامد",         "Alaa Hamed",          "UCwLgnvgp32d8bHtQljXqWeQ"),
-    ("ali-gomaa",         "علي جمعة",          "Ali Gomaa",           "UC_Ki0lMY7HUOSKVTAEd3WLA"),
     ("shaarawi",          "محمد متولي الشعراوي", "Mohamed Metwalli El-Shaarawi", "UCijSEIUA72pyzSNOf_lx5ng"),
     ("abdullah-rushdy",   "عبد الله رشدي",     "Abdullah Rushdy",     "UCb5kp2EMETR2RCR1kT0c26g"),
 ]
@@ -109,21 +108,73 @@ def channel_page(channel_id):
     return avatar, vids, complete
 
 
-def embeddable(vid):
-    """YouTube's own oEmbed answer: 200 embeds, 401/403/404 refuses. None = ask again later."""
+def oembed_says_no(vid):
+    """oEmbed answers 200 even for videos the owner has blocked from embedding,
+    so this only catches deleted and private ones. It is the cheap first pass."""
     url = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
         "https://www.youtube.com/watch?v=" + vid, safe="")
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=20) as r:
-                return r.status == 200
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 404):
-                return False
-            time.sleep(1 + attempt)
-        except Exception:
-            time.sleep(1 + attempt)
-    return None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=20) as r:
+            return r.status != 200
+    except urllib.error.HTTPError as e:
+        return e.code in (401, 403, 404)
+    except Exception:
+        return False
+
+
+def player_response(vid):
+    """The watch page's own player response: (known, playable_in_embed).
+
+    This is the only place the real answer lives. The embed page and oEmbed both
+    say nothing about it. known is False when YouTube answers with a bot check
+    instead of a player, in which case the video stays unchecked for a later run.
+    """
+    try:
+        req = urllib.request.Request(
+            "https://www.youtube.com/watch?v=%s&hl=ar&gl=EG" % vid,
+            headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            html = r.read().decode("utf-8", "replace")
+    except Exception:
+        return False, False
+    i = html.find("ytInitialPlayerResponse")
+    if i < 0:
+        return False, False
+    j = html.find("{", i)
+    if j < 0:
+        return False, False
+    depth, k = 0, j
+    while k < len(html):
+        c = html[k]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        k += 1
+    try:
+        data = json.loads(html[j:k + 1])
+    except Exception:
+        return False, False
+    details = data.get("videoDetails") or {}
+    status = data.get("playabilityStatus") or {}
+    # the flag lives on playabilityStatus; videoDetails carries it on some responses
+    if "playableInEmbed" in status:
+        return True, bool(status["playableInEmbed"])
+    if "playableInEmbed" in details:
+        return True, bool(details["playableInEmbed"])
+    if status.get("status") in ("ERROR", "UNPLAYABLE"):
+        return True, False
+    return False, False
+
+
+def embeddable(vid):
+    """True embeds, False refuses, None ask again on a later run."""
+    if oembed_says_no(vid):
+        return False
+    known, playable = player_response(vid)
+    return playable if known else None
 
 
 def previous(slug):
@@ -184,12 +235,20 @@ def write_person(slug, ar, en, channel_id):
     known = old["emb"]
     todo = [v[0] for v in vids if known.get(v[0]) is None][:CHECKS_PER_RUN]
     if todo:
-        with ThreadPoolExecutor(max_workers=24) as pool:
-            answers = list(pool.map(embeddable, todo))
+        answers = []
+        for vid in todo:
+            ok = embeddable(vid)
+            answers.append(ok)
+            if ok is None:
+                # two unknowns in a row means YouTube is bot-checking this runner:
+                # stop asking, keep the rest for the next run
+                if len([a for a in answers if a is None]) >= 2:
+                    break
         for vid, ok in zip(todo, answers):
             if ok is not None:
                 known[vid] = ok
-        print(f"  . {slug}: checked {len(todo)} new video(s)")
+        print(f"  . {slug}: checked {len(answers)} video(s), "
+              f"{len([a for a in answers if a is not None])} answered")
 
     save_portrait(slug, avatar or old["avatar"])
 
@@ -219,6 +278,32 @@ def write_person(slug, ar, en, channel_id):
     return True
 
 
+def drop_people_who_left():
+    """Delete the folders of anyone no longer in PEOPLE.
+
+    Someone removed from the list has to disappear from the site completely,
+    otherwise the next refresh would leave their videos and portrait behind.
+    Only folders this script writes are touched: each has an index.json.
+    """
+    keep = {p[0] for p in PEOPLE}
+    for base, sub in ((OUT, ""), (os.path.join(ROOT, "img", "people"), ".jpg")):
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            slug = name[:-len(sub)] if sub and name.endswith(sub) else name
+            if slug in keep:
+                continue
+            path = os.path.join(base, name)
+            if os.path.isdir(path):
+                if not os.path.exists(os.path.join(path, "index.json")):
+                    continue
+                shutil.rmtree(path)
+                print(f"  - removed {slug} (no longer in the list)")
+            elif sub and os.path.isfile(path):
+                os.remove(path)
+                print(f"  - removed {slug} portrait (no longer in the list)")
+
+
 def main():
     only = set(sys.argv[1:])
     ok = True
@@ -227,6 +312,8 @@ def main():
             continue
         print(f"- {ar} ({slug})")
         ok = write_person(slug, ar, en, cid) and ok
+    if not only:
+        drop_people_who_left()
     return 0 if ok else 1
 
 
