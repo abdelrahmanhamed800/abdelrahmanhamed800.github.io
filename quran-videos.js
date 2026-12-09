@@ -42,7 +42,12 @@
     if (html != null) n.innerHTML = html;
     return n;
   }
-  function attr(n, ar, en) { n.setAttribute('data-ar', ar); n.setAttribute('data-en', en); return n; }
+  function attr(n, ar, en) {
+    n.setAttribute('data-ar', ar);
+    n.setAttribute('data-en', en);
+    n.textContent = lang() === 'en' ? en : ar;
+    return n;
+  }
   function bad() { try { return JSON.parse(localStorage.getItem(BAD_KEY) || '{}'); } catch (e) { return {}; } }
   function markBad(id) {
     try { var b = bad(); b[id] = 1; localStorage.setItem(BAD_KEY, JSON.stringify(b)); } catch (e) {}
@@ -101,7 +106,9 @@
     var box = el('div', 't');
     box.appendChild(attr(el('h3'), p[1], p[2]));
     var line = attr(el('p'), 'بيتحمّل من قناته الرسمية على يوتيوب', 'Loaded from their own YouTube channel');
+    var extra = el('span', 'vid-extra');
     box.appendChild(line);
+    box.appendChild(extra);
     who.appendChild(box);
     MOUNT.appendChild(who);
 
@@ -110,11 +117,12 @@
     var skel = el('div', 'vid-skel', '<i></i><i></i><i></i><i></i><i></i><i></i>');
     MOUNT.appendChild(skel);
     MOUNT.appendChild(list);
+    fillText();
 
-    fetchPage(p[0], 1, skel, list, line, who);
+    fetchPage(p[0], 1, skel, list, extra, who);
   }
 
-  function fetchPage(slug, page, skel, list, line, who) {
+  function fetchPage(slug, page, skel, list, extra, who) {
     fetch('/videos/' + slug + '/p' + page + '.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
@@ -124,7 +132,7 @@
         var vids = (data.videos || []).filter(function (v) { return v[3] !== 0 && !bad()[v[0]]; });
         state.items = state.items.concat(vids);
         vids.forEach(function (v) { list.appendChild(videoCard(v)); });
-        if (page === 1) loadMeta(slug, who, line, list);
+        if (page === 1) loadMeta(slug, who, extra, list);
         addMore(slug, page, list);
       })
       .catch(function () {
@@ -142,21 +150,21 @@
       });
   }
 
-  function loadMeta(slug, who, line, list) {
+  function loadMeta(slug, who, extra, list) {
     fetch('/videos/' + slug + '/index.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (m) {
         if (state.slug !== slug) return;
         state.meta = m; state.total = m.total || 0; state.pages = Math.ceil((m.total || 0) / (m.chunk || 60));
-        if (line && line.parentNode) {
-          line.textContent = t('كل فيديوهاته على قناته الرسمية على يوتيوب', 'Every video on their own YouTube channel');
-          if (m.total) line.appendChild(document.createTextNode(' — ' + arNum(m.total) + ' ' + t('فيديو', 'videos')));
+        if (extra && extra.parentNode) {
+          extra.textContent = '';
+          if (m.total) extra.appendChild(document.createTextNode(arNum(m.total) + ' ' + t('فيديو', 'videos')));
           if (m.channel) {
-            line.appendChild(document.createTextNode(' · '));
+            if (m.total) extra.appendChild(document.createTextNode(' · '));
             var a = document.createElement('a');
             a.href = m.channel; a.target = '_blank'; a.rel = 'noopener';
-            a.textContent = t('القناة', 'Channel');
-            line.appendChild(a);
+            a.textContent = t('كل الفيديوهات على القناة', 'All videos on the channel');
+            extra.appendChild(a);
           }
         }
         if (list) addMore(slug, state.page, list, true);
@@ -286,15 +294,16 @@
     if (state.open === card) state.open = null;
   }
 
-  /* The page fills [data-ar] once, before this section exists, so our own
-     nodes need their text set here too: on the first build, on every rebuild,
-     and whenever the language switches. */
-  function fillText() {
-    var lang = document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar';
-    var els = document.querySelectorAll('#videos [data-ar]');
-    for (var i = 0; i < els.length; i++) {
-      var v = els[i].getAttribute('data-' + lang);
-      if (v != null && els[i].textContent !== v) els[i].textContent = v;
+  /* the page swaps text on [data-ar]/[data-en] itself; only our own
+     generated strings need a nudge */
+  /* The page fills every [data-ar] element once at load, before this section
+     exists, and again only when the language is switched. Labels built later
+     would stay empty, so fill them here on every build and after a switch. */
+  function fillText(host) {
+    var nodes = (host || MOUNT).querySelectorAll('[data-ar]');
+    for (var i = 0; i < nodes.length; i++) {
+      var v = nodes[i].getAttribute('data-' + lang());
+      if (v != null && nodes[i].textContent !== v) nodes[i].textContent = v;
     }
   }
 
@@ -308,8 +317,5 @@
   renderPeople();
   fillText();
   var section = document.getElementById('videos');
-  if (section) {
-    if (window.MutationObserver) new MutationObserver(fillText).observe(section, { childList: true, subtree: true });
-    section.hidden = false;
-  }
+  if (section) section.hidden = false;
 })();
