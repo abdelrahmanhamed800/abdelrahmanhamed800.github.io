@@ -73,6 +73,7 @@
       img.loading = 'lazy'; img.decoding = 'async';
       var ini = el('span', 'ini', p[1].charAt(0));
       av.appendChild(ini); av.appendChild(img);
+      img.addEventListener('load', function () { if (ini.parentNode) ini.remove(); });
       img.addEventListener('error', function () { img.remove(); });
       var nm = attr(el('span', 'nm'), p[1], p[2]);
       b.appendChild(av); b.appendChild(nm);
