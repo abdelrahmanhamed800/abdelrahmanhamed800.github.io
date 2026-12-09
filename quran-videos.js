@@ -250,22 +250,41 @@
     card.classList.add('is-open');
     card.textContent = '';
     var frame = el('div', 'vid-frame');
+    var veil = el('div', 'vid-veil');
+    var vimg = el('img');
+    vimg.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+    vimg.alt = ''; vimg.width = 320; vimg.height = 180;
+    veil.appendChild(vimg);
+    veil.appendChild(el('span', 'vid-spin'));
+    frame.appendChild(veil);
     var holder = el('div');
+    holder.id = 'ytp-' + id;
     frame.appendChild(holder);
     card.appendChild(frame);
     card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
     state.open = card;
 
-    var holder = el('div');
-    holder.id = 'ytp-' + id;
-    frame.appendChild(holder);
+    /* The frame stays under the thumbnail until the player reports that it is
+       really playing. A video whose owner disabled embedding paints YouTube's
+       "watch it on YouTube" screen inside the frame before the API reports the
+       error; the veil means that screen is never what the visitor sees. */
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      if (veil.parentNode) veil.parentNode.removeChild(veil);
+    }
+    /* if the browser blocks autoplay the player waits on a tap, and the visitor
+       still needs to see it, so the veil gives up after a few seconds */
+    var guard = setTimeout(reveal, 3000);
+    card.__guard = guard;
 
     /* the player is built by YouTube's own API, which is the only thing that
        reports "this video will not play here" (101/150) instead of leaving a
        dead frame. If the API never arrives, a plain iframe still plays. */
     loadYT().then(function () {
       if (!document.getElementById(holder.id) || !window.YT || !window.YT.Player) {
-        return plainFrame(holder, id);
+        return plainFrame(holder, id, reveal);
       }
       try {
         new window.YT.Player(holder.id, {
@@ -276,8 +295,12 @@
             origin: location.origin
           },
           events: {
+            onStateChange: function (e) {
+              if (e.data === 1 || e.data === 3) { clearTimeout(guard); reveal(); }
+            },
             onError: function (e) {
               if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+              clearTimeout(guard);
               markBad(id);
               if (card.parentNode) card.remove();
               if (state.open === card) state.open = null;
@@ -290,12 +313,12 @@
           }
         });
       } catch (err) {
-        plainFrame(holder, id);
+        plainFrame(holder, id, reveal);
       }
-    }, function () { plainFrame(holder, id); });
+    }, function () { plainFrame(holder, id, reveal); });
   }
 
-  function plainFrame(holder, id) {
+  function plainFrame(holder, id, reveal) {
     var f = document.createElement('iframe');
     f.src = 'https://www.youtube-nocookie.com/embed/' + id +
       '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
@@ -304,6 +327,8 @@
     f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     holder.textContent = '';
     holder.appendChild(f);
+    /* no API to ask, so the frame has to show itself */
+    if (reveal) reveal();
   }
 
   /* the iframe player API, loaded once, and only when someone plays something */
@@ -328,6 +353,7 @@
 
   function closePlayer(card) {
     if (!card) return;
+    if (card.__guard) { clearTimeout(card.__guard); card.__guard = null; }
     card.classList.remove('is-open');
     fillCard(card);
     if (state.open === card) state.open = null;
