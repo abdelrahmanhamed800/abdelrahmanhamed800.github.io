@@ -210,15 +210,13 @@ def main():
     page = build(trees, now)
     with open("drive.html", "w", encoding="utf-8") as fh:
         fh.write(page)
-    admin_page = build_admin(trees, now)
-    with open("admin.html", "w", encoding="utf-8") as fh:
-        fh.write(admin_page)
-    stats_page = REDIRECT_PAGE
+    # the old visitor-stats page lives at stats.html now; /admin.html is the
+    # accounts page and must never be written by this script
+    stats_page = build_admin(trees, now)
     with open("stats.html", "w", encoding="utf-8") as fh:
         fh.write(stats_page)
     print("wrote drive.html (%d bytes, %d files)" % (len(page.encode()), sum(count_files(t[0]) for t in trees)))
-    print("wrote admin.html (%d bytes)" % len(admin_page.encode()))
-    print("wrote stats.html (%d bytes, redirect only)" % len(stats_page.encode()))
+    print("wrote stats.html (%d bytes)" % len(stats_page.encode()))
     return 0
 
 
