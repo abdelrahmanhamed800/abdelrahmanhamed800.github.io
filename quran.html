@@ -1138,5 +1138,24 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
+<script>
+/* A page has to open at the top. The login gate focuses its email field while its
+   styles are still loading, which can drag the document down to the end of the page.
+   This keeps the first paint at the top and steps aside the moment the visitor
+   touches the page, so a deliberate scroll or a back-navigation position still wins. */
+(function () {
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  var stop = false;
+  function halt() { stop = true; }
+  ['touchstart', 'wheel', 'keydown', 'mousedown'].forEach(function (t) {
+    addEventListener(t, halt, { passive: true, once: true });
+  });
+  function top() { if (!stop && window.scrollY) window.scrollTo(0, 0); }
+  function burst() { top(); [40, 120, 300, 700, 1400].forEach(function (ms) { setTimeout(top, ms); }); }
+  if (document.readyState === 'complete') burst(); else addEventListener('load', burst);
+  addEventListener('pageshow', function (e) { if (e.persisted) { top(); setTimeout(top, 120); } else { burst(); } });
+})();
+</script>
 </body>
+
 </html>
