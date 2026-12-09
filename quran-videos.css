@@ -1,0 +1,153 @@
+/* «الخطب والمحاضرات» — the video section of the library page.
+   Everything here reads the page's own CSS variables, so light/dark and
+   Arabic/English come from the page, not from this file. */
+
+#videos-mount{display:block;width:100%;min-width:0}
+
+.vid-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  margin-bottom:14px;
+}
+.vid-head h2{
+  font-family:var(--font-display);font-weight:800;
+  font-size:clamp(17px,4.4vw,22px);letter-spacing:-.01em;
+}
+.vid-head span{font-size:11.5px;color:var(--muted);line-height:1.5}
+
+/* ---------- the people ---------- */
+.vid-people{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px 8px;padding:2px 0 4px;
+}
+@media (min-width:420px){ .vid-people{grid-template-columns:repeat(5,minmax(0,1fr))} }
+@media (min-width:900px){ .vid-people{grid-template-columns:repeat(8,minmax(0,1fr));gap:18px 12px} }
+@media (min-width:1200px){ .vid-people{grid-template-columns:repeat(10,minmax(0,1fr))} }
+
+.vid-person{
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  padding:0;border:0;background:none;cursor:pointer;text-align:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.vid-person .av{
+  position:relative;display:block;width:100%;max-width:64px;aspect-ratio:1/1;
+  border-radius:50%;overflow:hidden;background:var(--paper);
+  border:1px solid var(--border-2);
+  transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease;
+}
+.vid-person .av img{display:block;width:100%;height:100%;object-fit:cover}
+.vid-person .av .ini{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--font-display);font-size:20px;color:var(--muted);
+}
+.vid-person .nm{
+  font-size:11px;line-height:1.35;font-weight:600;color:var(--fg);
+  max-width:100%;overflow-wrap:anywhere;
+}
+.vid-person:hover .av,.vid-person:focus-visible .av{
+  transform:translateY(-1px);border-color:var(--red);
+  box-shadow:0 0 0 2px var(--red),0 0 0 7px rgba(226,64,47,.12);
+}
+.vid-person:focus-visible{outline:none}
+.vid-person:hover .nm{color:var(--red)}
+
+/* ---------- one person's videos ---------- */
+.vid-back{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 13px 7px 10px;border:1px solid var(--border-2);border-radius:999px;
+  background:var(--card);color:var(--fg);font:inherit;font-size:12px;font-weight:700;
+  cursor:pointer;transition:border-color .18s ease,color .18s ease;
+}
+.vid-back:hover{border-color:var(--red);color:var(--red)}
+.vid-back svg{flex:0 0 auto}
+html[dir="rtl"] .vid-back svg{transform:scaleX(-1)}
+
+.vid-who{
+  display:flex;align-items:center;gap:12px;margin:14px 0 16px;
+  padding-bottom:14px;border-bottom:1px dotted var(--border-2);
+}
+.vid-who img{
+  width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 auto;
+  border:1px solid var(--border-2);background:var(--paper);
+}
+.vid-who .t{min-width:0}
+.vid-who h3{
+  font-family:var(--font-display);font-weight:800;font-size:16px;line-height:1.3;
+}
+.vid-who p{font-size:11.5px;color:var(--muted);margin-top:2px}
+.vid-who a{color:var(--red);text-decoration:none;font-weight:700}
+.vid-who a:hover{text-decoration:underline}
+
+.vid-grid{
+  display:grid;grid-template-columns:1fr;gap:14px;
+}
+@media (min-width:560px){ .vid-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (min-width:900px){ .vid-grid{grid-template-columns:repeat(3,minmax(0,1fr))} }
+
+.vid-item{
+  display:block;padding:0;border:1px solid var(--border);border-radius:var(--r-sm);
+  overflow:hidden;background:var(--card);cursor:pointer;text-align:start;
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.vid-item:hover{border-color:var(--border-2);box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+.vid-item:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.vid-thumb{
+  position:relative;display:block;aspect-ratio:16/9;background:var(--paper);overflow:hidden;
+}
+.vid-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.vid-thumb .dur{
+  position:absolute;inset-inline-end:7px;bottom:7px;
+  padding:2px 6px;border-radius:6px;
+  background:rgba(10,4,3,.78);color:#fff;
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;direction:ltr;
+}
+.vid-thumb .play{
+  position:absolute;inset:0;display:grid;place-items:center;
+  opacity:0;transition:opacity .18s ease;
+}
+.vid-item:hover .vid-thumb .play,.vid-item:focus-visible .vid-thumb .play{opacity:1}
+.vid-thumb .play i{
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  background:var(--red);color:#fff;box-shadow:0 8px 20px -8px rgba(0,0,0,.6);
+}
+.vid-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  padding:9px 11px 11px;font-size:12.5px;line-height:1.5;font-weight:600;color:var(--fg);
+}
+
+/* the player replaces the card it was opened from */
+.vid-item.is-open{cursor:default;border-color:var(--border-2);box-shadow:var(--shadow-sm)}
+.vid-item.is-open:hover{transform:none}
+.vid-frame{position:relative;display:block;aspect-ratio:16/9;background:#0b0504}
+.vid-frame iframe,.vid-frame > div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vid-item.is-open .vid-title{color:var(--muted);font-weight:500}
+
+.vid-more{
+  display:block;width:100%;margin-top:16px;padding:12px;
+  border:1px solid var(--border-2);border-radius:var(--r-sm);
+  background:var(--card);color:var(--fg);font:inherit;font-size:13px;font-weight:700;
+  cursor:pointer;transition:border-color .18s ease,color .18s ease;
+}
+.vid-more:hover:not([disabled]){border-color:var(--red);color:var(--red)}
+.vid-more[disabled]{opacity:.6;cursor:progress}
+
+.vid-note{
+  margin-top:14px;padding:14px;border:1px dashed var(--border-2);border-radius:var(--r-sm);
+  font-size:12px;line-height:1.6;color:var(--muted);text-align:center;
+}
+.vid-note a{color:var(--red);font-weight:700;text-decoration:none}
+.vid-note a:hover{text-decoration:underline}
+
+.vid-skel{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:560px){ .vid-skel{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (min-width:900px){ .vid-skel{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.vid-skel i{
+  display:block;aspect-ratio:16/9;border-radius:var(--r-sm);
+  background:linear-gradient(100deg,var(--paper),var(--card),var(--paper));
+  background-size:220% 100%;animation:vid-shimmer 1.25s linear infinite;
+}
+@keyframes vid-shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){
+  .vid-skel i{animation:none}
+  .vid-item,.vid-person .av,.vid-more{transition:none}
+}
