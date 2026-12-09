@@ -23,7 +23,6 @@
     ['gaber-baghdadi',    'جابر بغدادي',         'Gaber Baghdadi'],
     ['amr-khaled',        'عمرو خالد',           'Amr Khaled'],
     ['alaa-hamed',        'علاء حامد',           'Alaa Hamed'],
-    ['ali-gomaa',         'علي جمعة',            'Ali Gomaa'],
     ['shaarawi',          'محمد متولي الشعراوي', 'Mohamed El-Shaarawi'],
     ['abdullah-rushdy',   'عبد الله رشدي',       'Abdullah Rushdy']
   ];
@@ -33,9 +32,11 @@
 
   function lang() { return document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar'; }
   function t(ar, en) { return lang() === 'en' ? en : ar; }
-  function arNum(n) {
-    return lang() === 'en' ? String(n) : String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; });
+  function arNumIn(n, script) {
+    var s = String(n);
+    return script === 'ar' ? s.replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }) : s;
   }
+  function arNum(n) { return arNumIn(n, lang()); }
   function el(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -159,12 +160,22 @@
         state.meta = m; state.total = m.total || 0; state.pages = Math.ceil((m.total || 0) / (m.chunk || 60));
         if (extra && extra.parentNode) {
           extra.textContent = '';
-          if (m.total) extra.appendChild(document.createTextNode(arNum(m.total) + ' ' + t('فيديو', 'videos')));
+          if (m.total) {
+            /* both spellings live on the node, so the page's own language switch
+               and this section's fillText translate it like every other label */
+            var cnt = el('span', 'vid-count');
+            cnt.setAttribute('data-ar', arNumIn(m.total, 'ar') + ' فيديو');
+            cnt.setAttribute('data-en', m.total + ' videos');
+            cnt.textContent = cnt.getAttribute('data-' + lang());
+            extra.appendChild(cnt);
+          }
           if (m.channel) {
             if (m.total) extra.appendChild(document.createTextNode(' · '));
             var a = document.createElement('a');
             a.href = m.channel; a.target = '_blank'; a.rel = 'noopener';
-            a.textContent = t('كل الفيديوهات على القناة', 'All videos on the channel');
+            a.setAttribute('data-ar', 'كل الفيديوهات على القناة');
+            a.setAttribute('data-en', 'All videos on the channel');
+            a.textContent = a.getAttribute('data-' + lang());
             extra.appendChild(a);
           }
         }
@@ -245,47 +256,74 @@
     card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
     state.open = card;
 
-    var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.youtube-nocookie.com/embed/' + id +
-      '?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=' +
-      encodeURIComponent(location.origin);
-    iframe.title = card.getAttribute('data-title') || '';
-    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-    iframe.allowFullscreen = true;
-    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    iframe.setAttribute('loading', 'lazy');
-    holder.appendChild(iframe);
+    var holder = el('div');
+    holder.id = 'ytp-' + id;
+    frame.appendChild(holder);
 
-    /* YouTube answers "this video will not play here" only inside the player:
-       watch its messages and drop the card instead of leaving a dead player. */
-    var timer = setTimeout(function () { stopWatch(); }, 9000);
-    function onMsg(e) {
-      if (!/youtube(-nocookie)?\.com$/.test(e.origin.replace(/^https?:\/\//, ''))) return;
-      var d = e.data;
-      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (err) { return; } }
-      if (!d || d.event !== 'onError') return;
-      if ([2, 5, 100, 101, 150].indexOf(d.info) < 0) return;
-      stopWatch();
-      markBad(id);
-      card.remove();
-      state.open = null;
-      var note = attr(el('div', 'vid-note'),
-        'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
-        'That video does not play inside the page, so it was removed from the list.');
-      var host = MOUNT.querySelector('.vid-note');
-      if (!host) MOUNT.appendChild(note);
-    }
-    function stopWatch() { clearTimeout(timer); window.removeEventListener('message', onMsg); }
-    window.addEventListener('message', onMsg);
-    /* ask the player to report errors through the jsapi channel */
-    iframe.addEventListener('load', function () {
+    /* the player is built by YouTube's own API, which is the only thing that
+       reports "this video will not play here" (101/150) instead of leaving a
+       dead frame. If the API never arrives, a plain iframe still plays. */
+    loadYT().then(function () {
+      if (!document.getElementById(holder.id) || !window.YT || !window.YT.Player) {
+        return plainFrame(holder, id);
+      }
       try {
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-        iframe.contentWindow.postMessage(JSON.stringify({
-          event: 'command', func: 'addEventListener', args: ['onError'], id: 2
-        }), '*');
-      } catch (e) {}
+        new window.YT.Player(holder.id, {
+          host: 'https://www.youtube-nocookie.com',
+          videoId: id,
+          playerVars: {
+            autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
+            origin: location.origin
+          },
+          events: {
+            onError: function (e) {
+              if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+              markBad(id);
+              if (card.parentNode) card.remove();
+              if (state.open === card) state.open = null;
+              if (!MOUNT.querySelector('.vid-note')) {
+                MOUNT.appendChild(attr(el('div', 'vid-note'),
+                  'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
+                  'That video does not play inside the page, so it was removed from the list.'));
+              }
+            }
+          }
+        });
+      } catch (err) {
+        plainFrame(holder, id);
+      }
+    }, function () { plainFrame(holder, id); });
+  }
+
+  function plainFrame(holder, id) {
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id +
+      '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.allowFullscreen = true;
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    holder.textContent = '';
+    holder.appendChild(f);
+  }
+
+  /* the iframe player API, loaded once, and only when someone plays something */
+  var ytReady = null;
+  function loadYT() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise(function (resolve, reject) {
+      if (window.YT && window.YT.Player) return resolve();
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof prev === 'function') { try { prev(); } catch (e) {} }
+        resolve();
+      };
+      var s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.onerror = function () { ytReady = null; reject(new Error('api blocked')); };
+      document.head.appendChild(s);
     });
+    return ytReady;
   }
 
   function closePlayer(card) {
