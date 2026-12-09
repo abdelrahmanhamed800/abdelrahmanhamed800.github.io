@@ -228,6 +228,10 @@ h1,h2,h3,p{margin:0}
 .search svg{position:absolute;inset-inline-end:15px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 
 .surahs{list-style:none;margin:0;padding:0;min-width:0}
+/* a face in the sermons grid never carries a list marker or a counter */
+.vid-people,.vid-people>*{list-style:none}
+.vid-person::marker{content:""}
+.vid-person{counter-increment:none}
 .surahs li{margin:0;padding:0}
 .srow{
   display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:10px 8px;
@@ -338,7 +342,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
   r.setAttribute('lang',l); r.setAttribute('dir',l==='ar'?'rtl':'ltr');
 })();
 </script>
-<link rel="stylesheet" href="/quran-videos.css?v=1">
+<link rel="stylesheet" href="/quran-videos.css?v=2">
 </head>
 <body>
 
@@ -1173,7 +1177,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
   addEventListener('pageshow', function (e) { if (e.persisted) { top(); setTimeout(top, 120); } else { burst(); } });
 })();
 </script>
-<script src="/quran-videos.js?v=2" defer></script>
+<script src="/quran-videos.js?v=3" defer></script>
 </body>
 
 </html>
