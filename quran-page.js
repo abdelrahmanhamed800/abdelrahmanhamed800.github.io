@@ -3,13 +3,32 @@
     'use strict';
 
     var SURAHS = [[1, "الفاتحة", "Al-Faatiha", 7], [2, "البقرة", "Al-Baqara", 286], [3, "آل عمران", "Aal-i-Imraan", 200], [4, "النساء", "An-Nisaa", 176], [5, "المائدة", "Al-Maaida", 120], [6, "الأنعام", "Al-An'aam", 165], [7, "الأعراف", "Al-A'raaf", 206], [8, "الأنفال", "Al-Anfaal", 75], [9, "التوبة", "At-Tawba", 129], [10, "يونس", "Yunus", 109], [11, "هود", "Hud", 123], [12, "يوسف", "Yusuf", 111], [13, "الرعد", "Ar-Ra'd", 43], [14, "إبراهيم", "Ibrahim", 52], [15, "الحجر", "Al-Hijr", 99], [16, "النحل", "An-Nahl", 128], [17, "الإسراء", "Al-Israa", 111], [18, "الكهف", "Al-Kahf", 110], [19, "مريم", "Maryam", 98], [20, "طه", "Taa-Haa", 135], [21, "الأنبياء", "Al-Anbiyaa", 112], [22, "الحج", "Al-Hajj", 78], [23, "المؤمنون", "Al-Muminoon", 118], [24, "النور", "An-Noor", 64], [25, "الفرقان", "Al-Furqaan", 77], [26, "الشعراء", "Ash-Shu'araa", 227], [27, "النمل", "An-Naml", 93], [28, "القصص", "Al-Qasas", 88], [29, "العنكبوت", "Al-Ankaboot", 69], [30, "الروم", "Ar-Room", 60], [31, "لقمان", "Luqman", 34], [32, "السجدة", "As-Sajda", 30], [33, "الأحزاب", "Al-Ahzaab", 73], [34, "سبأ", "Saba", 54], [35, "فاطر", "Faatir", 45], [36, "يس", "Yaseen", 83], [37, "الصافات", "As-Saaffaat", 182], [38, "ص", "Saad", 88], [39, "الزمر", "Az-Zumar", 75], [40, "غافر", "Ghafir", 85], [41, "فصلت", "Fussilat", 54], [42, "الشورى", "Ash-Shura", 53], [43, "الزخرف", "Az-Zukhruf", 89], [44, "الدّخان", "Ad-Dukhaan", 59], [45, "الجاثية", "Al-Jaathiya", 37], [46, "الأحقاف", "Al-Ahqaf", 35], [47, "محمد", "Muhammad", 38], [48, "الفتح", "Al-Fath", 29], [49, "الحجرات", "Al-Hujuraat", 18], [50, "ق", "Qaaf", 45], [51, "الذاريات", "Adh-Dhaariyat", 60], [52, "الطور", "At-Tur", 49], [53, "النجم", "An-Najm", 62], [54, "القمر", "Al-Qamar", 55], [55, "الرحمن", "Ar-Rahmaan", 78], [56, "الواقعة", "Al-Waaqia", 96], [57, "الحديد", "Al-Hadid", 29], [58, "المجادلة", "Al-Mujaadila", 22], [59, "الحشر", "Al-Hashr", 24], [60, "الممتحنة", "Al-Mumtahana", 13], [61, "الصف", "As-Saff", 14], [62, "الجمعة", "Al-Jumu'a", 11], [63, "المنافقون", "Al-Munaafiqoon", 11], [64, "التغابن", "At-Taghaabun", 18], [65, "الطلاق", "At-Talaaq", 12], [66, "التحريم", "At-Tahrim", 12], [67, "الملك", "Al-Mulk", 30], [68, "القلم", "Al-Qalam", 52], [69, "الحاقة", "Al-Haaqqa", 52], [70, "المعارج", "Al-Ma'aarij", 44], [71, "نوح", "Nooh", 28], [72, "الجن", "Al-Jinn", 28], [73, "المزمل", "Al-Muzzammil", 20], [74, "المدثر", "Al-Muddaththir", 56], [75, "القيامة", "Al-Qiyaama", 40], [76, "الإنسان", "Al-Insaan", 31], [77, "المرسلات", "Al-Mursalaat", 50], [78, "النبأ", "An-Naba", 40], [79, "النازعات", "An-Naazi'aat", 46], [80, "عبس", "Abasa", 42], [81, "التكوير", "At-Takwir", 29], [82, "الإنفطار", "Al-Infitaar", 19], [83, "المطففين", "Al-Mutaffifin", 36], [84, "الإنشقاق", "Al-Inshiqaaq", 25], [85, "البروج", "Al-Burooj", 22], [86, "الطارق", "At-Taariq", 17], [87, "الأعلى", "Al-A'laa", 19], [88, "الغاشية", "Al-Ghaashiya", 26], [89, "الفجر", "Al-Fajr", 30], [90, "البلد", "Al-Balad", 20], [91, "الشمس", "Ash-Shams", 15], [92, "الليل", "Al-Lail", 21], [93, "الضحى", "Ad-Dhuhaa", 11], [94, "الشرح", "Ash-Sharh", 8], [95, "التين", "At-Tin", 8], [96, "العلق", "Al-Alaq", 19], [97, "القدر", "Al-Qadr", 5], [98, "البينة", "Al-Bayyina", 8], [99, "الزلزلة", "Az-Zalzala", 8], [100, "العاديات", "Al-Aadiyaat", 11], [101, "القارعة", "Al-Qaari'a", 11], [102, "التكاثر", "At-Takaathur", 8], [103, "العصر", "Al-Asr", 3], [104, "الهمزة", "Al-Humaza", 9], [105, "الفيل", "Al-Fil", 5], [106, "قريش", "Quraish", 4], [107, "الماعون", "Al-Maa'un", 7], [108, "الكوثر", "Al-Kawthar", 3], [109, "الكافرون", "Al-Kaafiroon", 6], [110, "النصر", "An-Nasr", 3], [111, "المسد", "Al-Masad", 5], [112, "الإخلاص", "Al-Ikhlaas", 4], [113, "الفلق", "Al-Falaq", 5], [114, "الناس", "An-Naas", 6]];
-    var RECITERS = [{"id": "sobhi", "ar": "إسلام صبحي", "en": "Islam Sobhi", "base": "https://cdn.mp3quran.net/audio/islam-sobhi/r1/", "alt": {"37": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/037.mp3", "39": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/039.mp3", "40": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/040.mp3", "45": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/045.mp3", "65": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/065.mp3", "109": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/109.mp3", "112": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3"}}, {"id": "nasr", "ar": "أحمد عبد الرازق", "en": "Ahmed Abdel Razek", "base": "https://media.way2quran.com/ahmed-nasr/hafs-an-asim/", "alt": {"1": "https://pub-099e6da140c84cee965d03954f5825d3.r2.dev/surah-001.mp3"}}, {"id": "dosari", "ar": "ياسر الدوسري", "en": "Yasser Al-Dosari", "base": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/", "alt": {}}, {"id": "luhaidan", "ar": "محمد اللحيدان", "en": "Muhammad Al-Luhaidan", "base": "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/", "alt": {}}, {"id": "minshawi", "ar": "محمد صديق المنشاوي", "en": "Muhammad Al-Minshawi", "base": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/", "alt": {}}, {"id": "alafasy", "ar": "مشاري راشد العفاسي", "en": "Mishary Rashid Alafasy", "base": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/", "alt": {}}, {"id": "qatami", "ar": "ناصر القطامي", "en": "Nasser Al-Qatami", "base": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/", "alt": {}}, {"id": "juhani", "ar": "عبد الله الجهني", "en": "Abdullah Al-Juhani", "base": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/", "alt": {}}, {"id": "kaseb", "ar": "أحمد كاسب", "en": "Ahmed Kaseb", "base": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/", "alt": {"99": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/99.mp3"}}, {"id": "abadh", "ar": "محمد عبادة", "en": "Muhammad Abadh", "base": "https://media.way2quran.com/muhammad-abadh/hafs-an-asim/", "alt": {}}, {"id": "mutairi", "ar": "سليمان عبيد المطيري", "en": "Salman Obaid Al-Mutairi", "base": "https://media.way2quran.com/salman-obaid-al-mutairi/hafs-an-asim/", "alt": {}}];
+    var RECITERS = [{"id": "sobhi", "ar": "إسلام صبحي", "en": "Islam Sobhi", "base": "https://cdn.mp3quran.net/audio/islam-sobhi/r1/", "alt": {"37": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/037.mp3", "39": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/039.mp3", "40": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/040.mp3", "45": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/045.mp3", "65": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/065.mp3", "109": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/109.mp3", "112": "https://media.way2quran.com/islam-sobhi/hafs-an-asim/112.mp3"}}, {"id": "nasr", "ar": "أحمد عبد الرازق", "en": "Ahmed Abdel Razek", "base": "https://media.way2quran.com/ahmed-nasr/hafs-an-asim/", "alt": {"1": "https://pub-099e6da140c84cee965d03954f5825d3.r2.dev/surah-001.mp3"}}, {"id": "dosari", "ar": "ياسر الدوسري", "en": "Yasser Al-Dosari", "base": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/", "alt": {}}, {"id": "luhaidan", "ar": "محمد اللحيدان", "en": "Muhammad Al-Luhaidan", "base": "https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/", "alt": {}}, {"id": "minshawi", "ar": "محمد صديق المنشاوي", "en": "Muhammad Al-Minshawi", "base": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/", "alt": {}}, {"id": "alafasy", "ar": "مشاري راشد العفاسي", "en": "Mishary Rashid Alafasy", "base": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/", "alt": {}}, {"id": "qatami", "ar": "ناصر القطامي", "en": "Nasser Al-Qatami", "base": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/", "alt": {}}, {"id": "juhani", "ar": "عبد الله الجهني", "en": "Abdullah Al-Juhani", "base": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/", "alt": {}}, {"id": "kaseb", "ar": "أحمد كاسب", "en": "Ahmed Kaseb", "base": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/", "alt": {"99": "https://media.way2quran.com/ahmed-kaseb/hafs-an-asim/99.mp3"}}, {"id": "abadh", "ar": "محمد عبادة", "en": "Muhammad Abadh", "base": "https://media.way2quran.com/muhammad-abadh/hafs-an-asim/", "alt": {}}, {"id": "mutairi", "ar": "سليمان عبيد المطيري", "en": "Salman Obaid Al-Mutairi", "base": "https://media.way2quran.com/salman-obaid-al-mutairi/hafs-an-asim/", "alt": {}},
+        {"id": "diaa", "ar": "عمر بن ضياء الدين", "en": "Omar Bn DiaaAldeen", "base": "https://media.way2quran.com/omar-diaa-al-din/hafs-an-asim/", "alt": {}, "has": [2,3,4,5,6,8,9,10,12,14,15,17,18,19,20,23,24,25,29,31,32,33,34,35,36,37,38,40,41,44,46,47,49,50,53,55,56,57,58,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,77,78]}];
     var STORE = 'quran.page';
     var state = { r: 0, n: 55, loop: false };
 
     function $(id) { return document.getElementById(id); }
     function byNum(n) { for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i][0] === n) return SURAHS[i]; return SURAHS[0]; }
     function reciter() { return RECITERS[state.r] || RECITERS[0]; }
+    /* A reciter may have recorded only part of the mushaf: r.has lists the surah
+       numbers he actually has. No list means the full 114. */
+    function hasSurah(n) {
+        var h = reciter().has;
+        return !h || h.indexOf(n) !== -1;
+    }
+    function stepTo(n, dir) {
+        var h = reciter().has;
+        if (!h) return n >= 1 && n <= 114 ? n : 1;
+        var i = n;
+        for (var k = 0; k < 114; k++) {
+            i += dir;
+            if (i > 114) i = 1;
+            if (i < 1) i = 114;
+            if (h.indexOf(i) !== -1) return i;
+        }
+        return n;
+    }
     function srcFor(n) {
         var r = reciter(), alt = r.alt || {};
         if (alt[n]) return alt[n];
@@ -95,8 +114,13 @@
     function markCurrent() {
         var items = listEl.querySelectorAll('.srow');
         for (var i = 0; i < items.length; i++) {
-            if (Number(items[i].getAttribute('data-n')) === state.n) items[i].setAttribute('aria-current', 'true');
+            var n = Number(items[i].getAttribute('data-n'));
+            if (n === state.n) items[i].setAttribute('aria-current', 'true');
             else items[i].removeAttribute('aria-current');
+            var ok = hasSurah(n);
+            items[i].classList.toggle('is-na', !ok);
+            items[i].disabled = !ok;
+            items[i].setAttribute('aria-disabled', ok ? 'false' : 'true');
         }
     }
     function filter() {
@@ -181,7 +205,9 @@
         var s = byNum(state.n);
         $('now-en').textContent = s[2];
         $('now-ar').textContent = 'سورة ' + s[1];
-        $('now-sub').textContent = 'آيات مُتلوة بصوت ' + reciter().ar;
+        $('now-sub').textContent = hasSurah(state.n)
+            ? 'آيات مُتلوة بصوت ' + reciter().ar
+            : 'السورة دي مش مسجّلة عند ' + reciter().ar;
         document.title = 'سورة ' + s[1] + ' — عبدالرحمن حامد';
         markCurrent();
         markReciter();
@@ -195,6 +221,14 @@
         state.n = n;
         seedProfile(n);
         paint();
+        if (!hasSurah(n)) {
+            audio.pause();
+            audio.removeAttribute('src');
+            try { audio.load(); } catch (e) {}
+            syncPlay();
+            syncTime();
+            return;
+        }
         audio.src = srcFor(n);
         audio.load();
         syncTime();
@@ -205,6 +239,7 @@
         if (p && p.catch) p.catch(function () {});
     }
     function pick(n) {
+        if (!hasSurah(n)) return;
         mountSurah(n, true);
         play();
         save();
@@ -214,8 +249,8 @@
     $('play-badge').addEventListener('click', function () {
         if (audio.paused) play(); else audio.pause();
     });
-    $('btn-prev').addEventListener('click', function () { pick(state.n > 1 ? state.n - 1 : 114); });
-    $('btn-next').addEventListener('click', function () { pick(state.n < 114 ? state.n + 1 : 1); });
+    $('btn-prev').addEventListener('click', function () { pick(stepTo(state.n, -1)); });
+    $('btn-next').addEventListener('click', function () { pick(stepTo(state.n, 1)); });
     $('btn-loop').addEventListener('click', function () {
         state.loop = !state.loop;
         audio.loop = state.loop;
@@ -230,9 +265,11 @@
     audio.addEventListener('loadedmetadata', syncTime);
     audio.addEventListener('ended', function () {
         if (state.loop) return;
-        if (state.n < 114) pick(state.n + 1); else syncPlay();
+        var nx = stepTo(state.n, 1);
+        if (nx !== state.n) pick(nx); else syncPlay();
     });
     audio.addEventListener('error', function () {
+        if (!hasSurah(state.n) || !audio.getAttribute('src')) return;
         $('now-sub').textContent = 'مش قادر أحمل التلاوة، جرّب تاني';
     });
     qEl.addEventListener('input', filter);
@@ -251,7 +288,7 @@
     $('btn-loop').setAttribute('aria-pressed', state.loop ? 'true' : 'false');
     $('btn-loop').classList.toggle('is-on', state.loop);
     paint();
-    audio.src = srcFor(state.n);
+    if (hasSurah(state.n)) audio.src = srcFor(state.n);
     syncPlay();
     syncTime();
     requestAnimationFrame(function () { syncTime(); });

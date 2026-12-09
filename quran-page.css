@@ -163,3 +163,9 @@ a { color: inherit; }
 .surahs::-webkit-scrollbar-track, .rec-row::-webkit-scrollbar-track { background: transparent; }
 .surahs::-webkit-scrollbar-thumb, .rec-row::-webkit-scrollbar-thumb { background: rgba(158, 203, 187, .26); border-radius: 8px; }
 .surahs::-webkit-scrollbar-thumb:hover, .rec-row::-webkit-scrollbar-thumb:hover { background: rgba(158, 203, 187, .45); }
+
+/* Surahs the selected reciter has not recorded: visible but not playable */
+.srow.is-na { opacity: .38; cursor: default; }
+.srow.is-na:hover { background: none; }
+.srow.is-na .t b::after { content: ' · مش متاحة'; font-size: 11px; font-weight: 500; color: var(--ink-soft); }
+.srow.is-na .script { opacity: .3; }
