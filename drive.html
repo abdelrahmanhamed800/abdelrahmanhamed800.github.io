@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="عبدالرحمن حامد">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),qt=q.get("theme"),ql=q.get("lang");var t=qt==="dark"||qt==="light"?qt:localStorage.getItem("theme"),l=ql==="en"||ql==="ar"?ql:localStorage.getItem("lang");if(t==="dark"||(!t&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark");if(l==="en"){document.documentElement.lang="en";document.documentElement.dir="ltr";}var gv=localStorage.getItem("visitor"),vok=false;try{vok=sessionStorage.getItem("vok")==="1";}catch(e){}}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNmNGVmZWMiLz4KICA8Y2lyY2xlIGN4PSIyNiIgY3k9IjM2IiByPSIxNSIgZmlsbD0iIzczYTg5YSIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iMjYiIHI9IjE1IiBmaWxsPSIjNGQzNTMzIi8+Cjwvc3ZnPg==">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -139,39 +139,7 @@ footer .hello{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--accent
 <link rel="stylesheet" href="quran.css?v=7">
 </head>
 <body>
-<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
-  <div class="gate-card">
-    <div class="gate-bar">
-      <button type="button" class="pill" id="gate-lang" data-ar-label="تغيير لغة الموقع إلى الإنجليزية" data-en-label="Switch the site to Arabic" aria-label="تغيير لغة الموقع إلى الإنجليزية"><span data-ar="English" data-en="العربية" lang="en">English</span></button>
-      <button type="button" class="pill" id="gate-theme" data-ar-label="تغيير مظهر الموقع" data-en-label="Change how the site looks" aria-label="تغيير مظهر الموقع">
-        <svg class="i-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.1 9.7A5.5 5.5 0 0 1 6.3 2.9 5.5 5.5 0 1 0 13.1 9.7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-        <svg class="i-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span data-ar="الوضع الليلي" data-en="Dark mode">الوضع الليلي</span>
-      </button>
-    </div>
-    <div class="portrait-wrap">
-      <span class="halo" aria-hidden="true"></span>
-      <img class="portrait" id="gate-portrait" alt="عبدالرحمن حامد" width="104" height="104">
-    </div>
-    <p class="gate-title" id="gate-title" data-ar="أهلاً بيك 👋" data-en="Welcome 👋">أهلاً بيك 👋</p>
-    <p class="gate-sub" data-ar="اكتب اسمك الأول عشان تكمل." data-en="Type your first name to continue.">اكتب اسمك الأول عشان تكمل.</p>
-    <form class="gate-form" id="gate-form" autocomplete="off">
-      <label class="gate-sr" for="gate-name" data-ar="اسمك" data-en="Your name">اسمك</label>
-      <input class="gate-input" id="gate-name" type="text" name="visitor" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="40" aria-describedby="gate-err" placeholder="اسمك" data-ar-placeholder="اسمك" data-en-placeholder="Your name">
-      <button type="submit" class="gate-btn"><span data-ar="دخول" data-en="Continue">دخول</span></button>
-    </form>
-    <div class="gate-sent" id="gate-sent" hidden role="status">
-      <p class="gate-sent-main">تم إرسال اسمك لصاحب الصفحة، وهو هيوافق عليه.</p>
-      <p class="gate-sent-sub">مش هتقدر تدخل غير لما يوافق. ارجع افتح الصفحة تاني بعد شوية.</p>
-    </div>
-    <div class="gate-sent gate-rejected" id="gate-rejected" hidden role="status">
-      <p class="gate-sent-main">طلبك اترفض من صاحب الصفحة.</p>
-      <p class="gate-sent-sub">مش هتقدر تفتح الصفحة من المتصفح ده. لو فيه لبس، كلمه وهو يقدر يوافق عليك.</p>
-    </div>
-    <p class="gate-err" id="gate-err" role="alert" hidden data-ar="اكتب اسمك الأول عشان تكمل." data-en="Please type your name to continue.">اكتب اسمك الأول عشان تكمل.</p>
-    <p class="gate-wait" id="gate-wait" hidden>اسمك مستني موافقة صاحب الصفحة. مش هتقدر تدخل غير لما يوافق.</p>
-  </div>
-</div>
+<!-- name gate removed: the site login fronts the page -->
 <header class="bar">
   <a class="pill" href="index.html"><span data-ar="الرئيسية" data-en="Home">الرئيسية</span></a>
   <button type="button" class="pill" id="lang" data-ar-label="تغيير لغة الموقع إلى الإنجليزية" data-en-label="Switch the site to Arabic" aria-label="تغيير لغة الموقع إلى الإنجليزية">
@@ -515,7 +483,7 @@ function presenceSid(){
    still waiting shows the same confirmation block a fresh submit shows */
 (function(){
   var n=(visitorName||'').trim().slice(0,40);
-  if(!n||!window.fetch)return;
+  return; /* access is handled by the site login */
   if(gateName)gateName.value=n;
   fetch('https://course-presence.abdelrahmanham88.workers.dev/check?name='+encodeURIComponent(n),{cache:'no-store'})
     .then(function(r){return r.ok?r.json():null;})
