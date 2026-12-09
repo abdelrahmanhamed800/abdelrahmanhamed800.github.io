@@ -714,7 +714,7 @@ function presenceSid(){
 </script>
 <script src="quran.js?v=7" defer></script>
 <script src="pwa.js" defer></script>
-<script src="/study-gate.js?v=11"></script>
+<script src="/study-gate.js?v=12"></script>
 </body>
 </html>"""
 
