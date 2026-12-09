@@ -4,7 +4,7 @@
    Quran audio lives on other hosts and stays untouched UNLESS the visitor downloaded it
    from the Quran page: those surahs sit in their own cache (AUDIO) and are served
    cache-first with byte ranges, so they play with no connection. */
-var CACHE = 'ah-site-v15';
+var CACHE = 'ah-site-v16';
 var AUDIO = 'ah-quran-audio-v1';
 var SHELL = ['/pwa.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
@@ -86,6 +86,14 @@ self.addEventListener('fetch', function (e) {
 
     if (url.origin !== self.location.origin) return;            // fonts: straight to the network
     if (url.pathname.indexOf('/sw.js') === 0) return;
+
+    /* The /preview/ pages are the design drafts: always fetched straight from the
+       server, never stored here and never answered from a cache, so a draft can
+       never be shown as an older copy. */
+    if (url.pathname.indexOf('/preview/') === 0) {
+        e.respondWith(fetch(req, { cache: 'reload' }).catch(function () { return fetch(req); }));
+        return;
+    }
 
     var isPage = req.mode === 'navigate' || req.destination === 'document';
 
