@@ -167,6 +167,14 @@ def build(trees, now):
     page = page.replace("__FILES__", str(total))
     page = page.replace("__AR_DATE__", ar_date)
     page = page.replace("__EN_DATE__", en_date)
+    # the site login fronts the page now: the old name gate comes out for good
+    page = page.replace('if(!gv||gv==="guest"||!vok)document.documentElement.className+=" gated";', '')
+    page = page.replace('if(!n||!window.fetch)return;', 'return; /* access is handled by the site login */')
+    g0 = page.find('<div class="gate" id="gate"')
+    if g0 > -1:
+        g1 = page.find('<header class="bar">', g0)
+        if g1 > g0:
+            page = page[:g0] + '<!-- name gate removed: the site login fronts the page -->\n' + page[g1:]
     return page
 
 
