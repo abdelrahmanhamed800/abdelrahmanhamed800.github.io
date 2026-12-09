@@ -6,7 +6,7 @@ name: Refresh course files
 
 on:
   schedule:
-    - cron: "23 4,10,16,22 * * *"   # 04:23, 10:23, 16:23, 22:23 UTC (06:23 / 12:23 / 18:23 / 00:23 Cairo)
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub can delay a scheduled run by a few minutes)
   workflow_dispatch: {}
 
 permissions:
@@ -34,11 +34,14 @@ jobs:
       - name: Rebuild drive.html from the Drive folders
         run: python3 tools/refresh_drive.py
 
+      - name: Keep the home page numbers in step
+        run: python3 tools/refresh_counts.py
+
       - name: Commit the refreshed page if it changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drive.html admin.html stats.html icon-192.png icon-512.png icon-512-maskable.png apple-touch-icon.png
+          git add drive.html admin.html stats.html index.html icon-192.png icon-512.png icon-512-maskable.png apple-touch-icon.png
           if git diff --cached --quiet; then
             echo "Nothing changed since the last refresh."
           else
