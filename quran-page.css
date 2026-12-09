@@ -169,3 +169,32 @@ a { color: inherit; }
 .srow.is-na:hover { background: none; }
 .srow.is-na .t b::after { content: ' · مش متاحة'; font-size: 11px; font-weight: 500; color: var(--ink-soft); }
 .srow.is-na .script { opacity: .3; }
+
+/* ---------- offline download (one small button under each reciter) ---------- */
+.rec { width: 76px; }
+.rec-pick { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rec-dl {
+    display: block; width: 100%; margin: 5px 0 0; padding: 3px 2px;
+    border: 1px solid var(--line); border-radius: 7px; background: transparent;
+    color: var(--ink-soft); font: inherit; font-size: 9.5px; line-height: 1.3; cursor: pointer;
+    transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+.rec-dl:hover { color: var(--ink); border-color: var(--line-2); background: rgba(158, 203, 187, .08); }
+.rec-dl[data-state="full"] { color: var(--green); border-color: rgba(134, 205, 85, .45); }
+.rec-dl[data-state="part"] { color: var(--amber); border-color: rgba(232, 150, 63, .4); }
+.rec-dl[data-state="busy"] { color: var(--green-2); border-color: rgba(134, 205, 85, .5); font-variant-numeric: tabular-nums; }
+
+.dl { margin: 6px 0 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 13px; background: rgba(4, 25, 26, .45); text-align: start; }
+.dl[hidden] { display: none; }
+.dl-txt { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); }
+.dl-bar { height: 4px; margin: 8px 0 0; border-radius: 99px; background: rgba(158, 203, 187, .16); overflow: hidden; }
+.dl-bar[hidden] { display: none; }
+.dl-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--green-deep), var(--green-2)); transition: width .25s ease; }
+.dl-acts { display: flex; gap: 6px; margin: 9px 0 0; }
+.dl-acts:empty { display: none; }
+.dl-btn {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+    color: var(--ink-2); font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer;
+}
+.dl-btn:hover { color: var(--ink); border-color: var(--line-2); }
+.dl-btn.is-main { background: rgba(134, 205, 85, .14); border-color: rgba(134, 205, 85, .4); color: var(--green-2); }
