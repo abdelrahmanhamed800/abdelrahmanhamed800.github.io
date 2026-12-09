@@ -127,9 +127,7 @@ self.addEventListener('fetch', function (e) {
 
     if (isPage) {
         e.respondWith(
-            within(url.search.indexOf('__swstall') > -1
-                ? new Promise(function () {})          /* TEST HOOK: pretend the network never answers */
-                : fetch(req, { cache: 'no-store' }), NET_TIMEOUT).then(function (res) {
+            within(fetch(req, { cache: 'no-store' }), NET_TIMEOUT).then(function (res) {
                 if (res && res.ok) {
                     var copy = res.clone();
                     caches.open(CACHE).then(function (c) { c.put(req, copy); });
