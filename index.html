@@ -370,6 +370,12 @@ html[lang="ar"] .contact-card h2{font-weight:800;line-height:1.25;letter-spacing
 .contact-card .btn.ghost:hover{border-color:var(--red-b);color:var(--red-b)}
 .tel{display:inline-block;margin-top:1.6em;font-family:var(--font-serif);font-style:italic;font-size:clamp(20px,2.6vw,30px);letter-spacing:.02em;direction:ltr}
 .tel:hover{color:var(--red-b)}
+.tels{list-style:none;padding:0;margin:1.6em 0 0;display:flex;flex-direction:column;align-items:center;gap:.55rem;position:relative;z-index:2}
+.tels li{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;justify-content:center}
+.tels .tel{margin-top:0}
+.copy-one{font:inherit;font-size:.76rem;line-height:1;padding:.45rem .85rem;border:1px solid var(--border-2);border-radius:999px;background:transparent;color:var(--muted);cursor:pointer;transition:color .25s,border-color .25s,background .25s}
+.copy-one:hover{color:var(--red);border-color:var(--red)}
+.copy-one:active{transform:translateY(1px)}
 
 /* footer */
 footer{padding-block:clamp(34px,5vw,60px) 40px}
@@ -619,15 +625,23 @@ html[dir="ltr"] .nav-inner{flex-direction:row-reverse}
     <div class="contact-card rv">
       <p class="eyebrow" style="color:var(--red-b)"><span class="dot red"></span><span data-ar="تواصل" data-en="Contact">تواصل</span></p>
       <h2 data-ar-html="لو عايز <span class=&quot;hl&quot;>تكلمني</span>" data-en-html="Just <span class=&quot;hl&quot;>say hi</span>">لو عايز <span class="hl">تكلمني</span></h2>
-      <p data-ar="أسرع طريقة واتساب. ابعت اللي عندك، ولو فيه ملف ناقص في الدرايف قولي وأنا أضيفه." data-en="WhatsApp is the fastest way. Send whatever you need, and if a file is missing from Drive, tell me and I'll add it.">أسرع طريقة واتساب. ابعت اللي عندك، ولو فيه ملف ناقص في الدرايف قولي وأنا أضيفه.</p>
+      <p data-ar="أسرع طريقة واتساب. ابعت اللي عندك." data-en="WhatsApp is the fastest way. Send whatever you need.">أسرع طريقة واتساب. ابعت اللي عندك.</p>
       <div class="contact-actions">
         <a class="btn primary" href="https://wa.me/201112884715" target="_blank" rel="noopener">
           <span data-ar="كلّمني على واتساب" data-en="Message me on WhatsApp">كلّمني على واتساب</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
         </a>
-        <button class="btn ghost" id="copy" data-ar="انسخ الرقم" data-en="Copy the number">انسخ الرقم</button>
       </div>
-      <a class="tel" href="tel:+201112884715">+20 111 288 4715</a>
+      <ul class="tels">
+        <li>
+          <a class="tel" href="https://wa.me/201112884715" target="_blank" rel="noopener" dir="ltr">+20 111 288 4715</a>
+          <button class="copy-one" type="button" data-num="+201112884715" data-ar="انسخ" data-en="Copy">انسخ</button>
+        </li>
+        <li>
+          <a class="tel" href="https://wa.me/201067606988" target="_blank" rel="noopener" dir="ltr">+20 106 760 6988</a>
+          <button class="copy-one" type="button" data-num="+201067606988" data-ar="انسخ" data-en="Copy">انسخ</button>
+        </li>
+      </ul>
     </div>
   </div>
 </section>
@@ -648,6 +662,8 @@ html[dir="ltr"] .nav-inner{flex-direction:row-reverse}
         <a href="/quran.html" data-ar="القرآن" data-en="Quran">القرآن</a>
         <a href="#accounts" data-ar="حساباتي" data-en="Accounts">حساباتي</a>
         <a href="#contact" data-ar="تواصل" data-en="Contact">تواصل</a>
+        <a href="tel:+201112884715" dir="ltr">+20 111 288 4715</a>
+        <a href="tel:+201067606988" dir="ltr">+20 106 760 6988</a>
       </div>
       <p class="copy" data-ar="آخر تحديث: ديسمبر ٢٠٢٦" data-en="Last updated: December 2026">آخر تحديث: ديسمبر ٢٠٢٦</p>
     </div>
@@ -785,23 +801,22 @@ html[dir="ltr"] .nav-inner{flex-direction:row-reverse}
   var pimg=document.getElementById("portrait-img");
   if(pimg){ pimg.addEventListener("error",function(){ hero.classList.add("no-photo"); }); }
 
-  /* ---------- copy number ---------- */
-  var copyBtn=document.getElementById("copy");
-  if(copyBtn){
-    copyBtn.addEventListener("click",function(){
-      var num="+201112884715", lang=root.getAttribute("lang");
-      var done=lang==="ar"?"اتنسخ ✓":"Copied ✓", restore=lang==="ar"?"انسخ الرقم":"Copy the number";
-      function flash(){ copyBtn.textContent=done; setTimeout(function(){ copyBtn.textContent=restore; },1600); }
-      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(num).then(flash).catch(fallback); }
-      else fallback();
+  /* ---------- copy a number: one button beside each number ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll(".copy-one"),function(btn){
+    btn.addEventListener("click",function(){
+      var num=btn.getAttribute("data-num"), isAr=root.getAttribute("lang")==="ar";
+      var keep=(isAr?btn.getAttribute("data-ar"):btn.getAttribute("data-en"))||btn.textContent;
+      function flash(){ btn.textContent=isAr?"اتنسخ ✓":"Copied ✓"; setTimeout(function(){ btn.textContent=keep; },1400); }
       function fallback(){
         var ta=document.createElement("textarea"); ta.value=num; ta.style.position="fixed"; ta.style.opacity="0";
         document.body.appendChild(ta); ta.select();
         try{ document.execCommand("copy"); flash(); }catch(e){}
         document.body.removeChild(ta);
       }
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(num).then(flash).catch(fallback); }
+      else fallback();
     });
-  }
+  });
 })();
 </script>
 <script src="clock.js?v=1" defer></script>
