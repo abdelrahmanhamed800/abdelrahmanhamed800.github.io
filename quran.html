@@ -4,9 +4,9 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>القرآن — عبدالرحمن حامد </title>
+<title>المكتبة الإسلامية — عبدالرحمن حامد </title>
 <meta name="description" content="استمع لكل سور القرآن الكريم بصوت ١٣ قارئ، في صفحة واحدة بسيطة.">
-<meta property="og:title" content="القرآن — عبدالرحمن حامد">
+<meta property="og:title" content="المكتبة الإسلامية — عبدالرحمن حامد">
 <meta property="og:description" content="استمع لكل سور القرآن الكريم بصوت ١٣ قارئ، في صفحة واحدة بسيطة.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#F1E9E4">
@@ -89,6 +89,10 @@ h1,h2,h3,p{margin:0}
 }
 @media(min-width:900px){
   .qwrap{grid-template-columns:392px minmax(0,1fr);align-items:start;gap:26px}
+  /* the page has three parts: player + surah list on the first row, videos under them */
+  .qwrap > .player{grid-column:1;grid-row:1}
+  .qwrap > .list-card{grid-column:2;grid-row:1}
+  .qwrap > .videos-card{grid-column:1/-1;grid-row:2}
 }
 
 /* ---------- player ---------- */
@@ -201,6 +205,13 @@ h1,h2,h3,p{margin:0}
 .dl-btn.is-main:hover{background:var(--red-d);border-color:var(--red-d);color:#fff}
 
 /* ---------- surah list ---------- */
+/* ---------- videos (فيديوهات الشيوخ والقراء) ---------- */
+.videos-card{
+  min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:clamp(12px,2vw,18px);box-shadow:var(--shadow-sm);
+}
+.videos-card[hidden]{display:none}
+
 .list-card{
   min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);
   padding:clamp(12px,2vw,18px);box-shadow:var(--shadow-sm);
@@ -342,7 +353,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
   <a class="mark" href="/index.html" aria-label="عبدالرحمن حامد">ah</a>
   <a class="pill" href="/index.html" data-ar="الرئيسية" data-en="Home">الرئيسية</a>
   <a class="pill" href="/drive.html" data-ar="ذاكر معي" data-en="Study with me">ذاكر معي</a>
-  <a class="pill is-active" href="/quran.html" aria-current="page" data-ar="القرآن" data-en="Quran">القرآن</a>
+  <a class="pill is-active" href="/quran.html" aria-current="page" data-ar="المكتبة الإسلامية" data-en="Islamic Library">المكتبة الإسلامية</a>
 </div>
 
 <main class="qwrap">
@@ -427,6 +438,11 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
       <div class="dl-bar" id="dl-bar" hidden><i id="dl-fill"></i></div>
       <div class="dl-acts" id="dl-acts"></div>
     </div>
+  </section>
+
+  <!-- section 2: فيديوهات الشيوخ والقراء — fill #videos-mount, then drop the hidden attribute -->
+  <section class="videos-card" id="videos" aria-label="فيديوهات الشيوخ والقراء" hidden>
+    <div id="videos-mount"></div>
   </section>
 
   <section class="list-card" aria-label="السور">
