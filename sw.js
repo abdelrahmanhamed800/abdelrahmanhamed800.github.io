@@ -8,6 +8,34 @@ var CACHE = 'ah-site-v16';
 var AUDIO = 'ah-quran-audio-v1';
 var SHELL = ['/pwa.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
+/* A phone on a weak network can sit on a stalled GitHub Pages request for tens of
+   seconds with nothing on screen. A page request that has not answered in 4s is
+   treated like a failure: the saved copy is shown instead. The network request is
+   not cancelled, it is only no longer waited for. */
+var NET_TIMEOUT = 4000;
+
+function within(promise, ms) {
+    return new Promise(function (resolve, reject) {
+        var done = false;
+        var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            reject(new Error('network timeout'));
+        }, ms);
+        promise.then(function (value) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(value);
+        }, function (err) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            reject(err);
+        });
+    });
+}
+
 self.addEventListener('install', function (e) {
     e.waitUntil(
         caches.open(CACHE).then(function (c) {
@@ -99,15 +127,21 @@ self.addEventListener('fetch', function (e) {
 
     if (isPage) {
         e.respondWith(
-            fetch(req, { cache: 'no-store' }).then(function (res) {
+            within(url.search.indexOf('__swstall') > -1
+                ? new Promise(function () {})          /* TEST HOOK: pretend the network never answers */
+                : fetch(req, { cache: 'no-store' }), NET_TIMEOUT).then(function (res) {
                 if (res && res.ok) {
                     var copy = res.clone();
                     caches.open(CACHE).then(function (c) { c.put(req, copy); });
                 }
                 return res;
             }).catch(function () {
+                /* Failed or stalled: the saved copy of this page, else the saved home
+                   page, else (nothing saved yet) the request that is still running. */
                 return caches.match(req).then(function (hit) {
                     return hit || caches.match('/');
+                }).then(function (hit) {
+                    return hit || fetch(req);
                 });
             })
         );
