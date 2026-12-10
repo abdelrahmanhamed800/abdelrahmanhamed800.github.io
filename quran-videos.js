@@ -560,9 +560,8 @@
         holder.appendChild(s.__node);
       }
       var id = s.getAttribute('data-vid');
-      loadYT().then(function () {
-        if (!s.__node) return;
-        if (!window.YT || !window.YT.Player) return plainSlide(s, id);
+      function build() {
+        if (!window.YT || !window.YT.Player) return false;
         try {
           s.__player = new window.YT.Player(s.__node, {
             host: 'https://www.youtube-nocookie.com',
@@ -572,12 +571,24 @@
               origin: location.origin
             },
             events: {
-              onReady: function (e) { unmute(e.target); },
-              onStateChange: function (e) { if (e.data === 1) unmute(e.target); }
+              onReady: function (e) {
+                keepSound(e.target, s);
+                try { if (e.target.playVideo) e.target.playVideo(); } catch (err) {}
+              },
+              onStateChange: function (e) {
+                if (e.data === 1) { unmute(e.target); }
+              }
             }
           });
-        } catch (err) { plainSlide(s, id); }
-      }, function () { plainSlide(s, id); });
+          return true;
+        } catch (err) { return false; }
+      }
+      if (!build()) {
+        loadYT().then(function () {
+          if (!s.__node) return;
+          if (!build()) plainSlide(s, id);
+        }, function () { plainSlide(s, id); });
+      }
     }
 
     function plainSlide(s, id) {
@@ -605,9 +616,46 @@
        player answers. */
     function unmute(player) {
       try {
-        if (player.isMuted && player.isMuted()) player.unMute();
+        if (player.unMute) player.unMute();
         if (player.setVolume) player.setVolume(100);
       } catch (err) {}
+      return isSilent(player);
+    }
+
+    function isSilent(player) {
+      try { return !!(player && player.isMuted && player.isMuted()); }
+      catch (err) { return false; }
+    }
+
+    /* Keep asking for sound: on ready, on every state change, and twice more a
+       moment later. Then, if the browser still holds it muted, say so with a
+       button the visitor can tap, because that tap is a gesture the browser
+       will honour. */
+    function keepSound(player, host) {
+      unmute(player);
+      setTimeout(function () { unmute(player); }, 400);
+      setTimeout(function () {
+        if (unmute(player)) soundButton(player, host);
+      }, 1500);
+    }
+
+    function soundButton(player, host) {
+      if (!host || host.querySelector('.vid-sound')) return;
+      var b = el('button', 'vid-sound');
+      b.type = 'button';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
+        '<path d="M4 9h3l4-3v12l-4-3H4V9Zm11.5 1a3.5 3.5 0 0 1 0 4" fill="none" ' +
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      b.appendChild(attr(el('span'), 'شغّل بالصوت', 'Play with sound'));
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        unmute(player);
+        try { if (player.playVideo) player.playVideo(); } catch (err) {}
+        if (isSilent(player)) return;
+        if (b.parentNode) b.parentNode.removeChild(b);
+      });
+      host.appendChild(b);
+      fillText(host);
     }
 
     var fullTimer = null;
@@ -709,10 +757,10 @@
       /* the player is built by YouTube's own API, which is the only thing that
          reports "this video will not play here" (101/150) instead of leaving a
          dead frame. If the API never arrives, a plain iframe still plays. */
-      loadYT().then(function () {
-        if (!document.getElementById(holder.id) || !window.YT || !window.YT.Player) {
-          return plainFrame(holder, id, reveal);
-        }
+      var built = false;
+      function build() {
+        if (built || !window.YT || !window.YT.Player) return false;
+        built = true;
         try {
           new window.YT.Player(holder.id, {
             host: 'https://www.youtube-nocookie.com',
@@ -722,12 +770,15 @@
               origin: location.origin
             },
             events: {
-              onReady: function (e) { unmute(e.target); },
+              onReady: function (e) {
+                keepSound(e.target, card);
+                try { if (e.target.playVideo) e.target.playVideo(); } catch (err) {}
+              },
               onStateChange: function (e) {
                 if (e.data === 1 || e.data === 3) {
                   clearTimeout(guard);
                   reveal();
-                  if (e.data === 1) unmute(e.target);
+                  if (e.data === 1) { unmute(e.target); }
                 }
               },
               onError: function (e) {
@@ -745,10 +796,20 @@
               }
             }
           });
+          return true;
         } catch (err) {
-          plainFrame(holder, id, reveal);
+          built = false;
+          return false;
         }
-      }, function () { plainFrame(holder, id, reveal); });
+      }
+      /* the API is preloaded, so this runs inside the same tap that opened the
+         card: the browser counts it as the gesture that starts playback */
+      if (!build()) {
+        loadYT().then(function () {
+          if (!document.getElementById(holder.id)) return;
+          if (!build()) plainFrame(holder, id, reveal);
+        }, function () { plainFrame(holder, id, reveal); });
+      }
     }
 
     function plainFrame(holder, id, reveal) {
@@ -801,6 +862,10 @@
     window.addEventListener('popstate', function () {
       if (state.full) collapse(false);
     });
+
+    /* load the player API up front: building the player inside the tap is what
+       makes the browser allow sound on the very first clip */
+    try { loadYT().catch(function () {}); } catch (err) {}
 
     var box = document.getElementById(cfg.section);
     if (box) box.hidden = false;
