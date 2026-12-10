@@ -42,6 +42,12 @@ PEOPLE = [
     ("amir-mounir",         "أمير منير",           "Amir Mounir",         "amirmounirofficial"),
     ("mohamed-abu-rayhana", "محمد أبو ريحانة",     "Mohamed Abu Rayhana", "muhammadaboraihana"),
     ("mohamed-elghaleez",   "محمد الغليظ",         "Mohamed Elghaleez",   "moh_elghaleez"),
+    ("mohamed-hassan",      "محمد حسان",          "Mohamed Hassan",      "shiekh.mohamed.hassaan"),
+    ("amjad-samir",         "أمجد سمير",          "Amjad Samir",         "amgadsamirofficiall"),
+    ("alaa-hamed",          "علاء حامد",          "Alaa Hamed",          "alaa.hamed034"),
+    ("mansour-al-salmi",    "منصور السالمي",      "Mansour Al Salmi",    "mn99y2"),
+    ("yasser-mamdouh",      "ياسر ممدوح",         "Yasser Mamdouh",      "yasser.mamdouh.official"),
+    ("ibrahim-emam",        "إبراهيم إمام (الساخر الهادف)", "Ibrahim Emam", "eipo0o"),
 ]
 
 NEW_PAGE = 40          # posts taken by an ordinary run
