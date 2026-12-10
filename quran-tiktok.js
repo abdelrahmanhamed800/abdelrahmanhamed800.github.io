@@ -434,30 +434,134 @@
     return b;
   }
 
-  /* the card itself becomes the screen, so the player keeps running */
+  /* ---------- the run of clips that fills the screen ---------- */
+  var CLOSE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+    '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+  /* Full screen is a vertical run of clips, one per screen: swipe on a phone or
+     scroll the wheel on a desktop and the next clip arrives. The clip that
+     leaves the screen stops, the one that arrives starts. The X, Escape and the
+     browser back gesture all close it. */
   function expand(card, id, title, cover) {
-    if (state.full === card) return;
-    if (state.full) collapse(state.full);
-    if (!card.classList.contains('is-open')) play(card, id, title, cover);
-    card.classList.add('is-full');
-    state.full = card;
-    document.documentElement.classList.add('tt-locked');
-    card.appendChild(fsButton(card, 'close'));
+    if (state.full) return;
+    if (card.classList.contains('is-open')) close(card);
     var list = siblings(card);
-    var at = list.indexOf(card);
-    if (at > 0) card.appendChild(fsButton(card, 'prev', list[at - 1]));
-    if (at > -1 && at < list.length - 1) card.appendChild(fsButton(card, 'next', list[at + 1]));
-    fillText();
+    var at = Math.max(0, list.indexOf(card));
+
+    var box = el('div', 'tt-fs');
+    var slides = el('div', 'tt-fsslides');
+    slides.tabIndex = -1;
+    box.appendChild(slides);
+    var shut = el('button', 'tt-fsbtn tt-fsclose', CLOSE_ICON);
+    shut.type = 'button';
+    shut.setAttribute('data-ar-label', 'رجوع');
+    shut.setAttribute('data-en-label', 'Back');
+    shut.addEventListener('click', function (e) {
+      e.stopPropagation();
+      collapse(true);
+    });
+    box.appendChild(shut);
+
+    state.full = { box: box, slides: slides, grid: card.parentNode, index: at };
+    for (var i = 0; i < list.length; i++) {
+      slides.appendChild(slideFor(list[i], i === at));
+    }
+    MOUNT.appendChild(box);
+    document.documentElement.classList.add('tt-locked');
+    try { history.pushState({ ttfs: 1 }, ''); } catch (err) {}
+    slides.scrollTop = at * slides.clientHeight;
+    slides.addEventListener('scroll', onFullScroll);
+    slides.focus({ preventScroll: true });
+    fillText(box);
   }
 
-  function collapse(card) {
-    if (!card) return;
-    card.classList.remove('is-full');
-    var btns = card.querySelectorAll('.tt-fsbtn');
-    for (var i = 0; i < btns.length; i++) btns[i].remove();
-    if (state.full === card) state.full = null;
-    if (!document.querySelector('.tt-item.is-full')) {
-      document.documentElement.classList.remove('tt-locked');
+  function slideFor(card, active) {
+    var s = el('section', 'tt-fsslide');
+    s.setAttribute('data-id', card.__id || '');
+    var head = el('div', 'tt-fshead');
+    var who = card.querySelector('.tt-who-row');
+    if (who) head.appendChild(who.cloneNode(true));
+    if (card.__title) {
+      var t = el('p', 'tt-fstitle', esc(card.__title));
+      t.setAttribute('dir', 'auto');
+      head.appendChild(t);
+    }
+    s.appendChild(head);
+    s.appendChild(el('div', 'tt-fsplayer'));
+    if (active) startSlide(s);
+    return s;
+  }
+
+  function startSlide(s) {
+    if (!s || s.__frame) return;
+    var holder = s.querySelector('.tt-fsplayer');
+    if (!holder) return;
+    var id = s.getAttribute('data-id');
+    if (!id) return;
+    var f = document.createElement('iframe');
+    f.src = 'https://www.tiktok.com/player/v1/' + id +
+      '?autoplay=1&loop=0&rel=0&music_info=0&description=0&native_context_menu=0';
+    f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    f.setAttribute('allowfullscreen', '');
+    f.setAttribute('referrerpolicy', 'origin');
+    f.title = '';
+    s.__frame = f;
+    holder.appendChild(f);
+  }
+
+  function stopSlide(s) {
+    if (!s || !s.__frame) return;
+    if (s.__frame.parentNode) s.__frame.parentNode.removeChild(s.__frame);
+    s.__frame = null;
+  }
+
+  var fullTimer = null;
+  function onFullScroll() {
+    if (!state.full || fullTimer) return;
+    fullTimer = setTimeout(function () {
+      fullTimer = null;
+      var f = state.full;
+      if (!f) return;
+      var h = Math.max(1, f.slides.clientHeight);
+      var n = f.slides.children.length;
+      var i = Math.max(0, Math.min(n - 1, Math.round(f.slides.scrollTop / h)));
+      if (i !== f.index) setSlide(i);
+    }, 110);
+  }
+
+  function setSlide(i) {
+    var f = state.full;
+    if (!f) return;
+    var kids = f.slides.children;
+    if (f.index > -1 && kids[f.index] && kids[f.index] !== kids[i]) stopSlide(kids[f.index]);
+    f.index = i;
+    startSlide(kids[i]);
+    /* the last clip is on screen and the feed has more: pull them in, so the
+       scroll keeps going instead of stopping dead */
+    if (i === kids.length - 1 && f.grid) {
+      var cards = [].slice.call(f.grid.querySelectorAll('.tt-item'));
+      if (cards.length <= kids.length && state.feedShown < state.feed.length) {
+        moreFeed(f.grid, f.grid.parentNode);
+        cards = [].slice.call(f.grid.querySelectorAll('.tt-item'));
+      }
+      for (var k = kids.length; k < cards.length; k++) {
+        f.slides.appendChild(slideFor(cards[k], false));
+      }
+    }
+  }
+
+  function collapse(useHistory) {
+    var f = state.full;
+    if (!f) return;
+    state.full = null;
+    var kids = f.slides.children;
+    for (var i = 0; i < kids.length; i++) stopSlide(kids[i]);
+    if (f.slides.removeEventListener) f.slides.removeEventListener('scroll', onFullScroll);
+    if (f.box.parentNode) f.box.parentNode.removeChild(f.box);
+    document.documentElement.classList.remove('tt-locked');
+    if (useHistory === true) {
+      try { if (history.state && history.state.ttfs) history.back(); } catch (err) {}
     }
   }
 
@@ -467,35 +571,9 @@
     return [].slice.call(grid.querySelectorAll('.tt-item'));
   }
 
-  function fsButton(card, kind, target) {
-    var icons = {
-      close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
-             'stroke-width="2.2" stroke-linecap="round"/>',
-      next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" ' +
-            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
-      prev: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" ' +
-            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    };
-    var size = kind === 'close' ? 18 : 22;
-    var b = el('button', 'tt-fsbtn tt-fs' + kind,
-      '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
-      '" aria-hidden="true">' + icons[kind] + '</svg>');
-    b.type = 'button';
-    var ar = kind === 'close' ? 'رجوع' : (kind === 'next' ? 'المقطع اللي بعده' : 'المقطع اللي قبله');
-    var en = kind === 'close' ? 'Back' : (kind === 'next' ? 'Next clip' : 'Previous clip');
-    b.setAttribute('data-ar-label', ar);
-    b.setAttribute('data-en-label', en);
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (kind === 'close') collapse(card);
-      else expand(target, target.__id, target.__title || '', target.__cover || '');
-    });
-    return b;
-  }
-
   function close(card) {
     if (!card) return;
-    collapse(card);
+    collapse();
     var frame = card.querySelector('.tt-frame');
     if (frame) {
       var rows = (state.view === 'feed' ? state.feed : state.items) || [];
@@ -513,7 +591,19 @@
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && state.full) collapse(state.full);
+    if (!state.full) return;
+    if (e.key === 'Escape') { collapse(true); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' ||
+        e.key === 'PageUp') {
+      e.preventDefault();
+      var h = state.full.slides.clientHeight;
+      var down = (e.key === 'ArrowDown' || e.key === 'PageDown');
+      state.full.slides.scrollBy({ top: down ? h : -h, behavior: 'smooth' });
+    }
+  });
+
+  window.addEventListener('popstate', function () {
+    if (state.full) collapse(false);
   });
 
   /* the page fills [data-ar] once at load, before this panel is built, and
