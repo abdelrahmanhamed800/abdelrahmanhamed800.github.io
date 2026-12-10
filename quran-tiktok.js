@@ -409,6 +409,8 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(card); }
     });
     frame.appendChild(x);
+    /* the icon on the cover goes with the cover, so the player gets its own */
+    frame.appendChild(expandButton(card, id, title, cover));
     var thumb = card.querySelector('.tt-thumb');
     if (thumb) thumb.parentNode.replaceChild(frame, thumb);
     /* if the player never answers, drop the veil anyway: the close button stays */
