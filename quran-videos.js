@@ -868,6 +868,17 @@
 
     var box = document.getElementById(cfg.section);
     if (box) box.hidden = false;
+    /* Switching to another tab only hides this panel: the player inside it
+       stays alive, still decoding video, and on a phone that is what makes the
+       whole page crawl. Close what is open the moment the panel goes away. */
+    var panel = (box && box.closest && box.closest('.panel')) || box;
+    if (panel && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (!panel.hidden) return;
+        if (state.full) collapse(false);
+        if (state.open) closePlayer(state.open);
+      }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    }
     /* the tab and the panel ship hidden; they appear once this file runs */
     var tab = document.getElementById(cfg.tab);
     if (tab) tab.hidden = false;
