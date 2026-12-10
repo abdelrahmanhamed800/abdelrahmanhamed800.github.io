@@ -142,6 +142,12 @@ html[dir="rtl"] .vid-back svg{transform:scaleX(-1)}
 }
 .vid-item:hover .vid-pname{color:var(--red)}
 .vid-countline{margin:0 0 10px}
+.vid-split{
+  grid-column:1/-1;margin:6px 0 2px;padding:9px 12px;
+  border:1px dashed var(--border-2);border-radius:var(--r-sm);
+  background:var(--paper);color:var(--muted);
+  font-size:11px;line-height:1.5;text-align:center;
+}
 
 /* the player replaces the card it was opened from */
 .vid-item.is-open{cursor:default;border-color:var(--border-2);box-shadow:var(--shadow-sm)}
