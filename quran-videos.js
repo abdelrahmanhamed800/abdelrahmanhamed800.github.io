@@ -45,6 +45,16 @@
   var BAD_KEY = 'ah-vid-bad';          /* videos that refused to play here */
   var PAGES = {};                      /* page files, shared by both bands */
 
+  /* Sound: a phone builds the player after the tap has finished, so YouTube
+     starts every clip muted there. One tap on «الصوت» is remembered for the
+     visit and then every player on the page is unmuted as it appears. */
+  var SOUND_KEY = 'ah-vid-sound';
+  var PLAYERS = [];
+  var TOUCH = false;
+  try { TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
+  function soundWanted() { try { return sessionStorage.getItem(SOUND_KEY) === '1'; } catch (e) { return false; } }
+  function soundRemember() { try { sessionStorage.setItem(SOUND_KEY, '1'); } catch (e) {} }
+
   function lang() { return document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar'; }
   function t(ar, en) { return lang() === 'en' ? en : ar; }
   function arNumIn(n, script) {
@@ -580,6 +590,7 @@
               }
             }
           });
+          PLAYERS.push(s.__player);
           return true;
         } catch (err) { return false; }
       }
@@ -628,34 +639,51 @@
     }
 
     /* Keep asking for sound: on ready, on every state change, and twice more a
-       moment later. Then, if the browser still holds it muted, say so with a
-       button the visitor can tap, because that tap is a gesture the browser
-       will honour. */
+       moment later. When the browser still holds it muted, the visitor gets a
+       «الصوت» control; one tap on it is remembered for the visit and every
+       later clip starts with sound, so it is one tap per visit. */
     function keepSound(player, host) {
       unmute(player);
       setTimeout(function () { unmute(player); }, 400);
+      if (TOUCH && !soundWanted()) soundButton(player, host, 'quiet');
       setTimeout(function () {
-        if (unmute(player)) soundButton(player, host);
+        if (unmute(player)) soundButton(player, host, 'loud');
+        else hideSound(host);
       }, 1500);
     }
 
-    function soundButton(player, host) {
-      if (!host || host.querySelector('.vid-sound')) return;
-      var b = el('button', 'vid-sound');
-      b.type = 'button';
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
-        '<path d="M4 9h3l4-3v12l-4-3H4V9Zm11.5 1a3.5 3.5 0 0 1 0 4" fill="none" ' +
-        'stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-      b.appendChild(attr(el('span'), 'شغّل بالصوت', 'Play with sound'));
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        unmute(player);
-        try { if (player.playVideo) player.playVideo(); } catch (err) {}
-        if (isSilent(player)) return;
-        if (b.parentNode) b.parentNode.removeChild(b);
-      });
-      host.appendChild(b);
-      fillText(host);
+    function hideSound(host) {
+      var b = host && host.querySelector('.vid-sound');
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    }
+
+    function soundButton(player, host, mode) {
+      if (!host) return null;
+      var b = host.querySelector('.vid-sound');
+      if (!b) {
+        b = el('button', 'vid-sound');
+        b.type = 'button';
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
+          '<path d="M4 9h3l4-3v12l-4-3H4V9Zm11.5 1a3.5 3.5 0 0 1 0 4" fill="none" ' +
+          'stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        b.appendChild(attr(el('span'), 'الصوت', 'Sound'));
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          e.preventDefault();
+          soundRemember();
+          for (var i = 0; i < PLAYERS.length; i++) unmute(PLAYERS[i]);
+          unmute(player);
+          try { if (player.playVideo) player.playVideo(); } catch (err) {}
+          var all = document.querySelectorAll('.vid-sound');
+          for (var j = 0; j < all.length; j++) {
+            if (all[j].parentNode) all[j].parentNode.removeChild(all[j]);
+          }
+        });
+        host.appendChild(b);
+        fillText(host);
+      }
+      b.className = 'vid-sound' + (mode === 'quiet' ? ' is-quiet' : '');
+      return b;
     }
 
     var fullTimer = null;
@@ -762,7 +790,7 @@
         if (built || !window.YT || !window.YT.Player) return false;
         built = true;
         try {
-          new window.YT.Player(holder.id, {
+          var cp = new window.YT.Player(holder.id, {
             host: 'https://www.youtube-nocookie.com',
             videoId: id,
             playerVars: {
@@ -796,6 +824,7 @@
               }
             }
           });
+          PLAYERS.push(cp);
           return true;
         } catch (err) {
           built = false;
@@ -863,15 +892,23 @@
       if (state.full) collapse(false);
     });
 
-    /* load the player API up front: building the player inside the tap is what
-       makes the browser allow sound on the very first clip */
-    try { loadYT().catch(function () {}); } catch (err) {}
-
     var box = document.getElementById(cfg.section);
     if (box) box.hidden = false;
     /* the tab and the panel ship hidden; they appear once this file runs */
     var tab = document.getElementById(cfg.tab);
     if (tab) tab.hidden = false;
+
+    /* Load the player API as early as the page allows. Building the player
+       inside the tap is what makes a phone allow sound on the first clip, so
+       the API has to be there before the tap, not fetched after it. */
+    function preload() { try { loadYT().catch(function () {}); } catch (err) {} }
+    preload();
+    setTimeout(preload, 1200);
+    setTimeout(preload, 4000);
+    window.addEventListener('load', preload);
+    if (tab) tab.addEventListener('click', preload, true);
+    if (box) box.addEventListener('pointerdown', preload, { once: true, passive: true });
+    document.addEventListener('pointerdown', preload, { once: true, passive: true });
 
     return {
       mount: MOUNT,
@@ -903,6 +940,8 @@
         if (typeof prev === 'function') { try { prev(); } catch (e) {} }
         resolve();
       };
+      /* a retry after a slow load must not add a second copy of the API */
+      if (document.querySelector('script[src*="iframe_api"]')) return;
       var s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
       s.async = true;
