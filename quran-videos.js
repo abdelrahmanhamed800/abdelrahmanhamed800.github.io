@@ -23,7 +23,6 @@
     ['shaarawi',           'محمد متولي الشعراوي', 'Mohamed El-Shaarawi'],
     ['abdullah-rushdy',    'عبد الله رشدي',       'Abdullah Rushdy'],
     ['amjad-samir',        'أمجد سمير',           'Amjad Samir'],
-    ['samir-moustafa',     'سمير مصطفى',          'Samir Moustafa'],
     ['mahmoud-alhasanat',  'محمود الحسنات',       'Mahmoud Al Hasanat'],
     ['waleed-ismail',      'وليد إسماعيل',        'Waleed Ismail'],
     ['ahmed-elazab',       'أحمد العزب',          'Ahmed Elazab'],
