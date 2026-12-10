@@ -110,7 +110,7 @@
   function section(cfg) {
     var MOUNT = document.getElementById(cfg.mount);
     if (!MOUNT) return null;
-    var state = { view: 'feed', feed: null, feedTotal: 0, feedShown: 0, slug: null, page: 0, pages: 0, meta: null, shown: 0, open: null, full: null };
+    var state = { view: 'feed', feed: null, feedTotal: 0, feedDated: 0, feedShown: 0, slug: null, page: 0, pages: 0, meta: null, shown: 0, open: null, full: null };
 
     function inBand(secs) { return cfg.band === 'long' ? secs >= BAND_MIN : secs < BAND_MIN; }
 
@@ -182,6 +182,7 @@
         .then(function (d) {
           state.feed = (d && d.items) || [];
           state.feedTotal = (d && d.total) || state.feed.length;
+          state.feedDated = typeof d.dated === 'number' ? d.dated : state.feed.length;
           renderFeed();
         })
         .catch(function () {
@@ -194,7 +195,13 @@
     function moreFeed(grid, host) {
       var from = state.feedShown;
       var to = Math.min(from + PAGE, state.feed.length);
-      for (var i = from; i < to; i++) grid.appendChild(feedCard(state.feed[i]));
+      for (var i = from; i < to; i++) {
+        if (i === state.feedDated && state.feedDated < state.feed.length &&
+            !grid.querySelector('.vid-split')) {
+          grid.appendChild(splitLine());
+        }
+        grid.appendChild(feedCard(state.feed[i]));
+      }
       state.feedShown = to;
       var old = host.querySelector('.vid-more');
       if (old) old.remove();
@@ -349,7 +356,10 @@
           return v[3] !== 0 && !bad()[v[0]] && inBand(seconds(v[2]));
         });
         state.shown += rows.length;
-        rows.forEach(function (v) { list.appendChild(videoCard(v)); });
+        rows.forEach(function (v) {
+          if (!(v[4] > 0) && !list.querySelector('.vid-split')) list.appendChild(splitLine());
+          list.appendChild(videoCard(v));
+        });
         var pages = state.pages || Math.ceil(((state.meta && state.meta.total) || 0) /
           ((state.meta && state.meta.chunk) || 60));
         if (!rows.length && page < Math.max(pages, page + 1) && page < 500) {
@@ -420,6 +430,14 @@
         }
       });
       return card;
+    }
+
+    /* YouTube gives no date for a Short older than the channel feed reaches, so
+       those clips are shown after the dated ones and this says so */
+    function splitLine() {
+      return attr(el('div', 'vid-split'),
+        'مقاطع من غير تاريخ نزول، بعد الأحدث',
+        'Clips YouTube gives no publish date for, after the newest');
     }
 
     /* in the mixed feed each card says whose clip it is */
