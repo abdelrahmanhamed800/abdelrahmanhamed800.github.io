@@ -16,7 +16,7 @@ window.QURAN_AVATARS={"mansour-al-salimi":"data:image/jpeg;base64,/9j/4AAQSkZJRg
       var tiles = document.querySelectorAll("#rec-row img.ph");
       for (var i=0;i<tiles.length;i++){
         var src = tiles[i].getAttribute("src") || "";
-        if (src.indexOf("mansour-al-salmi") >= 0 && src.indexOf("data:") !== 0){
+        if (src.indexOf("mansour-al-salimi") >= 0 && src.indexOf("data:") !== 0){
           tiles[i].setAttribute("src", v);
           tiles[i].removeAttribute("loading");
         }
