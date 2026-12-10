@@ -152,7 +152,7 @@
 
     /* ---------- the mixed feed ---------- */
     function renderFeed() {
-      collapse(state.full);
+      collapse();
       state.view = 'feed'; state.slug = null; state.open = null;
       MOUNT.textContent = '';
       MOUNT.appendChild(head(cfg.titleAr, cfg.titleEn, cfg.feedHintAr, cfg.feedHintEn,
@@ -234,7 +234,7 @@
 
     /* ---------- the grid of people ---------- */
     function renderPeople(noFeed) {
-      collapse(state.full);
+      collapse();
       state.view = 'people'; state.slug = null; state.open = null;
       MOUNT.textContent = '';
       var back = null;
@@ -266,7 +266,7 @@
 
     /* ---------- one person ---------- */
     function openPerson(p) {
-      collapse(state.full);
+      collapse();
       state.view = 'person'; state.slug = p[0]; state.page = 0; state.pages = 0;
       state.meta = null; state.shown = 0; state.open = null;
       MOUNT.textContent = '';
@@ -488,31 +488,174 @@
       return b;
     }
 
-    /* The card itself becomes the full screen. Nothing is moved or rebuilt, so
-       the player inside it keeps playing straight through the transition. */
+    /* ---------- the run of clips that fills the screen ---------- */
+    var CLOSE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+      '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+    /* Full screen is a vertical run of clips, one per screen: swipe on a phone
+       or scroll the wheel on a desktop and the next clip arrives. The clip that
+       leaves the screen stops, the one that arrives starts. The X, Escape and
+       the browser back gesture all close it. */
     function expand(card) {
-      if (state.full === card) return;
-      if (state.full) collapse(state.full);
-      if (!card.classList.contains('is-open')) play(card);
-      card.classList.add('is-full');
-      state.full = card;
-      document.documentElement.classList.add('vid-locked');
-      card.appendChild(fsButton(card, 'close'));
+      if (state.full) return;
+      if (card.classList.contains('is-open')) closePlayer(card);
       var list = siblings(card);
-      var at = list.indexOf(card);
-      if (at > 0) card.appendChild(fsButton(card, 'prev', list[at - 1]));
-      if (at > -1 && at < list.length - 1) card.appendChild(fsButton(card, 'next', list[at + 1]));
-      fillText();
+      var at = Math.max(0, list.indexOf(card));
+
+      var box = el('div', 'vid-fs');
+      var slides = el('div', 'vid-fsslides');
+      slides.tabIndex = -1;
+      box.appendChild(slides);
+      var shut = el('button', 'vid-fsbtn vid-fsclose', CLOSE_ICON);
+      shut.type = 'button';
+      shut.setAttribute('data-ar-label', 'رجوع');
+      shut.setAttribute('data-en-label', 'Back');
+      shut.addEventListener('click', function (e) {
+        e.stopPropagation();
+        collapse(true);
+      });
+      box.appendChild(shut);
+
+      state.full = { box: box, slides: slides, grid: card.parentNode, index: at };
+      for (var i = 0; i < list.length; i++) {
+        slides.appendChild(slideFor(list[i], i === at));
+      }
+      MOUNT.appendChild(box);
+      document.documentElement.classList.add('vid-locked');
+      try { history.pushState({ vidfs: 1 }, ''); } catch (err) {}
+      slides.scrollTop = at * slides.clientHeight;
+      slides.addEventListener('scroll', onFullScroll);
+      slides.focus({ preventScroll: true });
+      fillText(box);
     }
 
-    function collapse(card) {
-      if (!card) return;
-      card.classList.remove('is-full');
-      var btns = card.querySelectorAll('.vid-fsbtn');
-      for (var i = 0; i < btns.length; i++) btns[i].remove();
-      if (state.full === card) state.full = null;
-      if (!document.querySelector('.vid-item.is-full')) {
-        document.documentElement.classList.remove('vid-locked');
+    function slideFor(card, active) {
+      var s = el('section', 'vid-fsslide');
+      s.setAttribute('data-vid', card.getAttribute('data-vid'));
+      var head = el('div', 'vid-fshead');
+      var slug = card.getAttribute('data-slug');
+      var who = person(slug);
+      if (who) {
+        var row = el('div', 'vid-fswho');
+        row.appendChild(avatar(slug, 26));
+        row.appendChild(attr(el('span', 'vid-fsname'), who[1], who[2]));
+        head.appendChild(row);
+      }
+      var t = el('p', 'vid-fstitle', escapeHtml(card.getAttribute('data-title') || ''));
+      t.setAttribute('dir', 'auto');
+      head.appendChild(t);
+      s.appendChild(head);
+      s.appendChild(el('div', 'vid-fsplayer'));
+      if (active) startSlide(s);
+      return s;
+    }
+
+    function startSlide(s) {
+      if (!s || s.__player) return;
+      if (!s.__node) {
+        var holder = s.querySelector('.vid-fsplayer');
+        if (!holder) return;
+        s.__node = el('div');
+        holder.appendChild(s.__node);
+      }
+      var id = s.getAttribute('data-vid');
+      loadYT().then(function () {
+        if (!s.__node) return;
+        if (!window.YT || !window.YT.Player) return plainSlide(s, id);
+        try {
+          s.__player = new window.YT.Player(s.__node, {
+            host: 'https://www.youtube-nocookie.com',
+            videoId: id,
+            playerVars: {
+              autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
+              origin: location.origin
+            },
+            events: {
+              onReady: function (e) { unmute(e.target); },
+              onStateChange: function (e) { if (e.data === 1) unmute(e.target); }
+            }
+          });
+        } catch (err) { plainSlide(s, id); }
+      }, function () { plainSlide(s, id); });
+    }
+
+    function plainSlide(s, id) {
+      if (!s || !s.__node || s.__node.querySelector('iframe')) return;
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id +
+        '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+      f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+      f.setAttribute('allowfullscreen', '');
+      f.setAttribute('referrerpolicy', 'origin');
+      s.__node.appendChild(f);
+    }
+
+    function stopSlide(s) {
+      if (!s) return;
+      if (s.__player && s.__player.destroy) {
+        try { s.__player.destroy(); } catch (err) {}
+      }
+      s.__player = null;
+      if (s.__node) s.__node.textContent = '';
+    }
+
+    /* The player mutes itself when it is not sure a tap happened. The visitor
+       asked for sound on the first clip, so ask for it back as soon as the
+       player answers. */
+    function unmute(player) {
+      try {
+        if (player.isMuted && player.isMuted()) player.unMute();
+        if (player.setVolume) player.setVolume(100);
+      } catch (err) {}
+    }
+
+    var fullTimer = null;
+    function onFullScroll() {
+      if (!state.full || fullTimer) return;
+      fullTimer = setTimeout(function () {
+        fullTimer = null;
+        var f = state.full;
+        if (!f) return;
+        var h = Math.max(1, f.slides.clientHeight);
+        var n = f.slides.children.length;
+        var i = Math.max(0, Math.min(n - 1, Math.round(f.slides.scrollTop / h)));
+        if (i !== f.index) setSlide(i);
+      }, 110);
+    }
+
+    function setSlide(i) {
+      var f = state.full;
+      if (!f) return;
+      var kids = f.slides.children;
+      if (f.index > -1 && kids[f.index] && kids[f.index] !== kids[i]) stopSlide(kids[f.index]);
+      f.index = i;
+      startSlide(kids[i]);
+      /* the last clip is on screen and the feed has more: pull them in, so the
+         scroll keeps going instead of stopping dead */
+      if (i === kids.length - 1 && f.grid) {
+        var cards = [].slice.call(f.grid.querySelectorAll('.vid-item'));
+        if (cards.length <= kids.length && state.feedShown < state.feed.length) {
+          moreFeed(f.grid, f.grid.parentNode);
+          cards = [].slice.call(f.grid.querySelectorAll('.vid-item'));
+        }
+        for (var k = kids.length; k < cards.length; k++) {
+          f.slides.appendChild(slideFor(cards[k], false));
+        }
+      }
+    }
+
+    function collapse(useHistory) {
+      var f = state.full;
+      if (!f) return;
+      state.full = null;
+      var kids = f.slides.children;
+      for (var i = 0; i < kids.length; i++) stopSlide(kids[i]);
+      if (f.slides.removeEventListener) f.slides.removeEventListener('scroll', onFullScroll);
+      if (f.box.parentNode) f.box.parentNode.removeChild(f.box);
+      document.documentElement.classList.remove('vid-locked');
+      if (useHistory === true) {
+        try { if (history.state && history.state.vidfs) history.back(); } catch (err) {}
       }
     }
 
@@ -520,32 +663,6 @@
       var grid = card.parentNode;
       if (!grid) return [card];
       return [].slice.call(grid.querySelectorAll('.vid-item'));
-    }
-
-    function fsButton(card, kind, target) {
-      var icons = {
-        close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
-               'stroke-width="2.2" stroke-linecap="round"/>',
-        next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" ' +
-              'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
-        prev: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" ' +
-              'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-      };
-      var size = kind === 'close' ? 18 : 22;
-      var b = el('button', 'vid-fsbtn vid-fs' + kind,
-        '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
-        '" aria-hidden="true">' + icons[kind] + '</svg>');
-      b.type = 'button';
-      var ar = kind === 'close' ? 'رجوع' : (kind === 'next' ? 'المقطع اللي بعده' : 'المقطع اللي قبله');
-      var en = kind === 'close' ? 'Back' : (kind === 'next' ? 'Next clip' : 'Previous clip');
-      b.setAttribute('data-ar-label', ar);
-      b.setAttribute('data-en-label', en);
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (kind === 'close') collapse(card);
-        else expand(target);
-      });
-      return b;
     }
 
     /* ---------- playing ---------- */
@@ -605,14 +722,19 @@
               origin: location.origin
             },
             events: {
+              onReady: function (e) { unmute(e.target); },
               onStateChange: function (e) {
-                if (e.data === 1 || e.data === 3) { clearTimeout(guard); reveal(); }
+                if (e.data === 1 || e.data === 3) {
+                  clearTimeout(guard);
+                  reveal();
+                  if (e.data === 1) unmute(e.target);
+                }
               },
               onError: function (e) {
                 if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
                 clearTimeout(guard);
                 markBad(id);
-                collapse(card);
+                collapse();
                 if (card.parentNode) card.remove();
                 if (state.open === card) state.open = null;
                 if (!MOUNT.querySelector('.vid-note')) {
@@ -643,7 +765,7 @@
 
     function closePlayer(card) {
       if (!card) return;
-      collapse(card);
+      collapse();
       if (card.__guard) { clearTimeout(card.__guard); card.__guard = null; }
       card.classList.remove('is-open');
       fillCard(card);
@@ -665,7 +787,19 @@
     }
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && state.full) collapse(state.full);
+      if (!state.full) return;
+      if (e.key === 'Escape') { collapse(true); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' ||
+          e.key === 'PageUp') {
+        e.preventDefault();
+        var h = state.full.slides.clientHeight;
+        var down = (e.key === 'ArrowDown' || e.key === 'PageDown');
+        state.full.slides.scrollBy({ top: down ? h : -h, behavior: 'smooth' });
+      }
+    });
+
+    window.addEventListener('popstate', function () {
+      if (state.full) collapse(false);
     });
 
     var box = document.getElementById(cfg.section);
