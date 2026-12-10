@@ -53,6 +53,28 @@
   function soundWanted() { try { return sessionStorage.getItem(SOUND_KEY) === '1'; } catch (e) { return false; } }
   function soundRemember() { try { sessionStorage.setItem(SOUND_KEY, '1'); } catch (e) {} }
 
+  /* YouTube reads the user activation that exists at the moment the player is
+     created and decides from it whether to start muted. A player created a
+     moment before the tap is muted for good: every unMute() after that is
+     ignored, silently. So the iframe is made inside the tap, by hand, with
+     autoplay on and no mute anywhere; the API is only bound to it afterwards. */
+  function embedSrc(id) {
+    return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
+      '?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=' +
+      encodeURIComponent(location.origin);
+  }
+  function makeEmbed(host, id) {
+    var f = document.createElement('iframe');
+    f.src = embedSrc(id);
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; ' +
+      'gyroscope; picture-in-picture; web-share';
+    f.allowFullscreen = true;
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    host.textContent = '';
+    host.appendChild(f);
+    return f;
+  }
+
   function lang() { return document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar'; }
   function t(ar, en) { return lang() === 'en' ? en : ar; }
   function arNumIn(n, script) {
@@ -560,7 +582,7 @@
     }
 
     function startSlide(s) {
-      if (!s || s.__player) return;
+      if (!s || s.__player || s.__built) return;
       if (!s.__node) {
         var holder = s.querySelector('.vid-fsplayer');
         if (!holder) return;
@@ -568,46 +590,25 @@
         holder.appendChild(s.__node);
       }
       var id = s.getAttribute('data-vid');
-      function build() {
-        if (!window.YT || !window.YT.Player) return false;
-        try {
-          s.__player = new window.YT.Player(s.__node, {
-            host: 'https://www.youtube-nocookie.com',
-            videoId: id,
-            playerVars: {
-              autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
-              origin: location.origin
-            },
-            events: {
-              onReady: function (e) {
-                keepSound(e.target, s);
-                try { if (e.target.playVideo) e.target.playVideo(); } catch (err) {}
-              },
-              onStateChange: function (e) {
-                if (e.data === 1) { unmute(e.target); }
-              }
-            }
-          });
-          PLAYERS.push(s.__player);
-          startNow(s.__player);
-          return true;
-        } catch (err) { return false; }
-      }
-      if (!build()) {
-        plainSlide(s, id);
-        try { loadYT().catch(function () {}); } catch (err) {}
-      }
-    }
-
-    function plainSlide(s, id) {
-      if (!s || !s.__node || s.__node.querySelector('iframe')) return;
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + id +
-        '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
-      f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
-      f.setAttribute('allowfullscreen', '');
-      f.setAttribute('referrerpolicy', 'origin');
-      s.__node.appendChild(f);
+      s.__built = true;
+      /* same rule as the card: the iframe is made inside the tap (opening the
+         run) or on the scroll that brings the slide in, and the API is bound
+         afterwards. Slides reached by scrolling have no gesture of their own,
+         so the visitor's earlier tap is what carries the sound. */
+      var ifr = makeEmbed(s.__node, id);
+      bind(ifr, s, {
+        ready: function (p) {
+          keepSound(p, s);
+          try { if (p.playVideo) p.playVideo(); } catch (err) {}
+        },
+        state: function (e) {
+          if (e.data === 1) unmute(e.target);
+        },
+        error: function (e) {
+          if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+          markBad(id);
+        }
+      });
     }
 
     function stopSlide(s) {
@@ -616,6 +617,7 @@
         try { s.__player.destroy(); } catch (err) {}
       }
       s.__player = null;
+      s.__built = false;
       if (s.__node) s.__node.textContent = '';
     }
 
@@ -633,16 +635,6 @@
     function isSilent(player) {
       try { return !!(player && player.isMuted && player.isMuted()); }
       catch (err) { return false; }
-    }
-
-    /* Everything that has to happen inside the tap happens here, in one
-       synchronous block: no promise, no timer and no onReady callback between
-       the gesture and playVideo(). A phone drops a call that lands one tick
-       later, silently, and the clip then stays muted for good. */
-    function startNow(p) {
-      try { if (p.unMute) p.unMute(); } catch (e) {}
-      try { if (p.setVolume) p.setVolume(100); } catch (e) {}
-      try { if (p.playVideo) p.playVideo(); } catch (e) {}
     }
 
     /* Keep asking for sound: on ready, on every state change, and twice more a
@@ -782,76 +774,57 @@
       var guard = setTimeout(reveal, 6000);
       card.__guard = guard;
 
-      /* the player is built by YouTube's own API, which is the only thing that
-         reports "this video will not play here" (101/150) instead of leaving a
-         dead frame. If the API never arrives, a plain iframe still plays. */
-      var built = false;
-      function build() {
-        if (built || !window.YT || !window.YT.Player) return false;
-        built = true;
-        try {
-          var cp = new window.YT.Player(holder.id, {
-            host: 'https://www.youtube-nocookie.com',
-            videoId: id,
-            playerVars: {
-              autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
-              origin: location.origin
-            },
-            events: {
-              onReady: function (e) {
-                keepSound(e.target, card);
-                try { if (e.target.playVideo) e.target.playVideo(); } catch (err) {}
-              },
-              onStateChange: function (e) {
-                if (e.data === 1 || e.data === 3) {
-                  clearTimeout(guard);
-                  reveal();
-                  if (e.data === 1) { unmute(e.target); }
-                }
-              },
-              onError: function (e) {
-                if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
-                clearTimeout(guard);
-                markBad(id);
-                collapse();
-                if (card.parentNode) card.remove();
-                if (state.open === card) state.open = null;
-                if (!MOUNT.querySelector('.vid-note')) {
-                  MOUNT.appendChild(attr(el('div', 'vid-note'),
-                    'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
-                    'That video does not play inside the page, so it was removed from the list.'));
-                }
-              }
-            }
-          });
-          PLAYERS.push(cp);
-          startNow(cp);
-          return true;
-        } catch (err) {
-          built = false;
-          return false;
+      /* Made here, inside the tap, before anything else can happen. The API
+         is bound to this iframe afterwards, only to hear "it is muted" and
+         "this clip refuses to embed"; it does not create the player. */
+      var ifr = makeEmbed(holder, id);
+      bind(ifr, card, {
+        ready: function (p) {
+          keepSound(p, card);
+          try { if (p.playVideo) p.playVideo(); } catch (err) {}
+        },
+        state: function (e) {
+          if (e.data === 1 || e.data === 3) {
+            clearTimeout(guard);
+            reveal();
+            if (e.data === 1) unmute(e.target);
+          }
+        },
+        error: function (e) {
+          if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+          clearTimeout(guard);
+          markBad(id);
+          collapse();
+          if (card.parentNode) card.remove();
+          if (state.open === card) state.open = null;
+          if (!MOUNT.querySelector('.vid-note')) {
+            MOUNT.appendChild(attr(el('div', 'vid-note'),
+              'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
+              'That video does not play inside the page, so it was removed from the list.'));
+          }
         }
-      }
-      /* This runs inside the tap that opened the card. When the API is already
-         there the player is built and asked to play before this handler
-         returns. When it is not, a plain iframe made right here plays with
-         sound, which waiting for the API would lose. */
-      if (!build()) {
-        plainFrame(holder, id, reveal);
-        try { loadYT().catch(function () {}); } catch (err) {}
-      }
+      });
     }
 
-    function plainFrame(holder, id, reveal) {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + id +
-        '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
-      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-      f.allowFullscreen = true;
-      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-      holder.textContent = '';
-      holder.appendChild(f);
-      if (reveal) reveal();
+    /* Bind the API to an iframe that already exists and is already playing.
+       Nothing here can unmute a player YouTube decided to mute, so it only
+       reports; the visitor's own tap on «الصوت» is what fixes that. */
+    function bind(ifr, host, hooks) {
+      function go() {
+        if (!window.YT || !window.YT.Player) return false;
+        try {
+          var p = new window.YT.Player(ifr, {
+            events: {
+              onReady: function (e) { if (hooks.ready) hooks.ready(e.target); },
+              onStateChange: function (e) { if (hooks.state) hooks.state(e); },
+              onError: function (e) { if (hooks.error) hooks.error(e); }
+            }
+          });
+          PLAYERS.push(p);
+          return true;
+        } catch (err) { return false; }
+      }
+      if (!go()) { try { loadYT().then(go, function () {}); } catch (err) {} }
     }
 
     function closePlayer(card) {
@@ -898,18 +871,6 @@
     /* the tab and the panel ship hidden; they appear once this file runs */
     var tab = document.getElementById(cfg.tab);
     if (tab) tab.hidden = false;
-
-    /* Load the player API as early as the page allows. Building the player
-       inside the tap is what makes a phone allow sound on the first clip, so
-       the API has to be there before the tap, not fetched after it. */
-    function preload() { try { loadYT().catch(function () {}); } catch (err) {} }
-    preload();
-    setTimeout(preload, 1200);
-    setTimeout(preload, 4000);
-    window.addEventListener('load', preload);
-    if (tab) tab.addEventListener('click', preload, true);
-    if (box) box.addEventListener('pointerdown', preload, { once: true, passive: true });
-    document.addEventListener('pointerdown', preload, { once: true, passive: true });
 
     return {
       mount: MOUNT,
