@@ -238,16 +238,6 @@ html.vid-locked,html.vid-locked body{overflow:hidden!important}
 .vid-fsplayer iframe,.vid-fsplayer > div{
   position:absolute;inset:0;width:100%;height:100%;border:0;
 }
-.vid-sound{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;
-  display:inline-flex;align-items:center;gap:8px;padding:10px 16px;
-  border:1px solid rgba(255,255,255,.35);border-radius:999px;
-  background:rgba(10,4,3,.78);color:#fff;cursor:pointer;
-  font-size:12.5px;font-weight:700;font-family:inherit;
-  box-shadow:0 8px 24px -10px rgba(0,0,0,.9);
-}
-.vid-sound:hover,.vid-sound:focus-visible{background:rgba(10,4,3,.92)}
-
 .vid-fshead{
   position:absolute;top:0;inset-inline:0;z-index:3;
   padding:10px 58px 26px;text-align:start;
