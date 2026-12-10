@@ -145,7 +145,10 @@
       p.textContent = p.getAttribute('data-' + lang());
       return p;
     }
-    function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    function group(n) {
+      var sep = lang() === 'en' ? ',' : '\u066C';
+      return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+    }
 
     /* ---------- the mixed feed ---------- */
     function renderFeed() {
@@ -562,7 +565,7 @@
       }
       /* if the browser blocks autoplay the player waits on a tap, and the visitor
          still needs to see it, so the veil gives up after a few seconds */
-      var guard = setTimeout(reveal, 3000);
+      var guard = setTimeout(reveal, 6000);
       card.__guard = guard;
 
       /* the player is built by YouTube's own API, which is the only thing that
@@ -663,15 +666,33 @@
     if (ytReady) return ytReady;
     ytReady = new Promise(function (resolve, reject) {
       if (window.YT && window.YT.Player) return resolve();
+      var done = false;
+      /* If YouTube's script is blocked or just slow, a plain iframe plays the
+         clip instead, so the card must never sit on a black frame waiting. */
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        ytReady = null;
+        reject(new Error('api slow'));
+      }, 5000);
       var prev = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
         if (typeof prev === 'function') { try { prev(); } catch (e) {} }
         resolve();
       };
       var s = document.createElement('script');
       s.src = 'https://www.youtube.com/iframe_api';
       s.async = true;
-      s.onerror = function () { ytReady = null; reject(new Error('api blocked')); };
+      s.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        ytReady = null;
+        reject(new Error('api blocked'));
+      };
       document.head.appendChild(s);
     });
     return ytReady;
