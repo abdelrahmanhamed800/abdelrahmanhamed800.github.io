@@ -23,7 +23,7 @@ RUN = 3                 # most clips in a row from one person in a feed
 MIN_SECONDS = 15 * 60   # the line between the two tabs: lectures 15 minutes and
                         # up, reels below it. Both are stored; the page splits them
 CHECKS_PER_RUN = 40 # newest unchecked videos verified per person per run
-EMB_SCHEMA = 2      # bump when the embed check changes meaning: stored 0s from an
+EMB_SCHEMA = 3      # bump when the embed check changes meaning: stored 0s from an
                     # older check are re-asked instead of trusted
 MAX_PAGES = 500     # hard stop, keeps a runaway channel from hammering the API
 
@@ -388,7 +388,8 @@ def write_person(slug, ar, en, channel_id):
             # first sighting: the listing's own "قبل ..." text, turned into a time.
             # Coarse for old videos, exact enough to order the newest ones.
             ts = now - age if age is not None else 0
-        rows.append([vid, title, dur, (1 if known[vid] else 0) if vid in known else None, ts])
+        emb = known.get(vid)
+        rows.append([vid, title, dur, (1 if emb else 0) if emb is not None else None, ts])
 
     rows.sort(key=lambda r: r[4] or 0, reverse=True)   # newest first, both tabs
 
