@@ -18,7 +18,13 @@ CTX = {"client": {"clientName": "WEB", "clientVersion": "2.20240101.00.00", "hl"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
 CHUNK = 60          # videos per page file
+FEED = 1200             # clips in each mixed feed the tabs open on
+RUN = 3                 # most clips in a row from one person in a feed
+MIN_SECONDS = 15 * 60   # the line between the two tabs: lectures 15 minutes and
+                        # up, reels below it. Both are stored; the page splits them
 CHECKS_PER_RUN = 40 # newest unchecked videos verified per person per run
+EMB_SCHEMA = 2      # bump when the embed check changes meaning: stored 0s from an
+                    # older check are re-asked instead of trusted
 MAX_PAGES = 500     # hard stop, keeps a runaway channel from hammering the API
 
 PEOPLE = [
@@ -75,6 +81,61 @@ def text_of(node):
     return "".join(r.get("text", "") for r in node.get("runs", []) or [])
 
 
+def seconds(text):
+    """The listing gives "3:28" or "1:02:15"; turn it into seconds (0 if unknown)."""
+    if isinstance(text, (int, float)):
+        return int(text)
+    parts = str(text or "").strip().split(":")
+    try:
+        nums = [int(p) for p in parts]
+    except ValueError:
+        return 0
+    total = 0
+    for n in nums:
+        total = total * 60 + n
+    return total
+
+
+AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+# the listing gives "قبل 8 ساعات" / "قبل ٣ أيام" / "قبل سنتين": duals first,
+# because "سنتين" also contains "سنة"
+AGE_UNITS = [
+    ("سنتين", 2 * 31536000), ("عامين", 2 * 31536000),
+    ("شهرين", 2 * 2592000), ("أسبوعين", 2 * 604800), ("يومين", 2 * 86400),
+    ("ساعتين", 2 * 3600), ("دقيقتين", 2 * 60), ("ثانيتين", 2),
+    ("سنوات", 31536000), ("سنة", 31536000), ("أعوام", 31536000), ("عام", 31536000),
+    ("أشهر", 2592000), ("شهور", 2592000), ("شهر", 2592000),
+    ("أسابيع", 604800), ("أسبوع", 604800),
+    ("أيام", 86400), ("يوم", 86400),
+    ("ساعات", 3600), ("ساعة", 3600),
+    ("دقائق", 60), ("دقيقة", 60),
+    ("ثوان", 1), ("ثانية", 1),
+]
+
+
+def age_seconds(text):
+    """'قبل 8 ساعات' -> 28800. None when the text says nothing usable."""
+    if not text:
+        return None
+    t = str(text).translate(AR_DIGITS)
+    for word, unit in AGE_UNITS:
+        if word in t:
+            m = re.search(r"(\d+)", t)
+            return (int(m.group(1)) if m else 1) * unit
+    return None
+
+
+def published_text(lockup):
+    """The "قبل ..." line the listing prints under the title."""
+    for rows in walk(lockup, "metadataRows"):
+        for row in rows or []:
+            for part in (row.get("metadataParts") or []):
+                txt = (part.get("text") or {}).get("content") or ""
+                if txt.startswith("قبل") or "ago" in txt.lower():
+                    return txt
+    return ""
+
+
 def channel_page(channel_id):
     """(avatar_url, [(video_id, title, duration)], complete?)"""
     data = post({"context": CTX, "browseId": channel_id, "params": "EgZ2aWRlb3PyBgQKAjoA"})
@@ -102,7 +163,7 @@ def channel_page(channel_id):
             for badge in walk(v, "thumbnailBadgeViewModel"):
                 dur = badge.get("text") or dur
                 break
-            vids.append((vid, title, dur))
+            vids.append((vid, title, dur, published_text(v)))
         tokens = [c.get("token")
                   for ci in walk(data, "continuationItemRenderer")
                   for c in walk(ci, "continuationCommand") if c.get("token")]
@@ -122,7 +183,8 @@ def oembed_says_no(vid):
         "https://www.youtube.com/watch?v=" + vid, safe="")
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=20) as r:
-            return r.status != 200
+            # 429 and 5xx are the runner being throttled, not the owner saying no
+            return r.status in (401, 403, 404)
     except urllib.error.HTTPError as e:
         return e.code in (401, 403, 404)
     except Exception:
@@ -171,6 +233,9 @@ def player_response(vid):
         return True, bool(status["playableInEmbed"])
     if "playableInEmbed" in details:
         return True, bool(details["playableInEmbed"])
+    reason = (status.get("reason") or "").lower()
+    if any(k in reason for k in ("robot", "sign in", "تسجيل الدخول", "روبوت")):
+        return False, False                      # a bot check, not an answer
     if status.get("status") in ("ERROR", "UNPLAYABLE"):
         return True, False
     return False, False
@@ -187,17 +252,22 @@ def embeddable(vid):
 def previous(slug):
     """What is already committed for this person: {video_id: emb} plus the avatar."""
     path = os.path.join(OUT, slug, "index.json")
-    old = {"emb": {}, "avatar": ""}
+    old = {"emb": {}, "avatar": "", "ts": {}}
     try:
         with open(path, encoding="utf-8") as f:
             meta = json.load(f)
         old["avatar"] = meta.get("avatar", "")
+        # a 0 written by an older, over-eager check is not evidence: re-ask it
+        stale = meta.get("emb_schema") != EMB_SCHEMA
         for name in sorted(os.listdir(os.path.join(OUT, slug))):
             if not re.fullmatch(r"p\d+\.json", name):
                 continue
             with open(os.path.join(OUT, slug, name), encoding="utf-8") as f:
                 for v in json.load(f).get("videos", []):
-                    old["emb"][v[0]] = (bool(v[3]) if len(v) > 3 and v[3] is not None else None)
+                    known = bool(v[3]) if len(v) > 3 and v[3] is not None else None
+                    old["emb"][v[0]] = None if (known is False and stale) else known
+                    if len(v) > 4 and isinstance(v[4], int) and v[4]:
+                        old["ts"][v[0]] = v[4]
     except Exception:
         pass
     return old
@@ -238,6 +308,8 @@ def write_person(slug, ar, en, channel_id):
         print(f"  ! {slug}: channel returned no videos; keeping what is committed")
         return False
 
+    long_n = sum(1 for v in vids if seconds(v[2]) >= MIN_SECONDS)
+
     old = previous(slug)
     known = old["emb"]
     todo = [v[0] for v in vids if known.get(v[0]) is None][:CHECKS_PER_RUN]
@@ -259,8 +331,16 @@ def write_person(slug, ar, en, channel_id):
 
     save_portrait(slug, avatar or old["avatar"])
 
-    rows = [[vid, title, dur, (1 if known[vid] else 0) if vid in known else None]
-            for vid, title, dur in vids]
+    now = int(time.time())
+    rows = []
+    for vid, title, dur, when in vids:
+        ts = old["ts"].get(vid)
+        if not ts:
+            age = age_seconds(when)
+            # first sighting: the listing's own "قبل ..." text, turned into a time.
+            # Coarse for old videos, exact enough to order the newest ones.
+            ts = now - age if age is not None else 0
+        rows.append([vid, title, dur, (1 if known[vid] else 0) if vid in known else None, ts])
 
     d = os.path.join(OUT, slug)
     os.makedirs(d, exist_ok=True)
@@ -277,10 +357,12 @@ def write_person(slug, ar, en, channel_id):
     meta = {"slug": slug, "ar": ar, "en": en,
             "channel": "https://www.youtube.com/channel/" + channel_id,
             "avatar": avatar or old["avatar"], "total": len(rows), "chunk": CHUNK,
+            "long": long_n, "short": len(rows) - long_n, "emb_schema": EMB_SCHEMA,
             "complete": complete, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     with open(os.path.join(d, "index.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"  = {slug}: {len(rows)} videos in {pages} page(s)"
+    print(f"  = {slug}: {len(rows)} videos in {pages} page(s), "
+          f"{long_n} of 15 minutes or more, {len(rows) - long_n} shorter"
           + ("" if complete else " (listing stopped early)"))
     return True
 
@@ -311,6 +393,66 @@ def drop_people_who_left():
                 print(f"  - removed {slug} portrait (no longer in the list)")
 
 
+def load_rows(slug):
+    """Every stored row for one person, newest first as the channel lists them."""
+    d = os.path.join(OUT, slug)
+    rows = []
+    try:
+        names = sorted((n for n in os.listdir(d) if re.fullmatch(r"p\d+\.json", n)),
+                       key=lambda n: int(n[1:-5]))
+    except OSError:
+        return rows
+    for name in names:
+        try:
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                rows.extend(json.load(f).get("videos", []))
+        except Exception:
+            pass
+    return rows
+
+
+def build_feeds():
+    """One mixed list per band: everyone together, newest first.
+
+    The two YouTube tabs open on these, so the page fetches one small file
+    instead of nineteen. Same shape as the TikTok feed.
+    """
+    stored = [(slug, load_rows(slug)) for slug, _, _, _ in PEOPLE]
+    for band, want in (("long", True), ("short", False)):
+        merged = []
+        for slug, rows in stored:
+            for r in rows:
+                if len(r) < 4 or not r[0]:
+                    continue
+                if (seconds(r[2]) >= MIN_SECONDS) != want:
+                    continue
+                if r[3] == 0:            # its owner does not allow embedding
+                    continue
+                ts = r[4] if len(r) > 4 and isinstance(r[4], int) else 0
+                merged.append((ts, slug, r))
+        merged.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        total = len(merged)
+        items, last, streak = [], None, 0
+        while merged and len(items) < FEED:
+            pick = 0
+            if streak >= RUN:
+                for j, item in enumerate(merged):
+                    if item[1] != last:
+                        pick = j
+                        break
+            ts, slug, row = merged.pop(pick)
+            streak = streak + 1 if slug == last else 1
+            last = slug
+            items.append([row[0], row[1], row[2], slug])
+        path = os.path.join(OUT, "feed-" + band + ".json")
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"count": len(items), "total": total, "items": items}, f,
+                      ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+        print(f"feed-{band}: {len(items)} clips of {total} ({'15 min and up' if want else 'under 15 min'})")
+
+
 def main():
     only = set(sys.argv[1:])
     ok = True
@@ -321,6 +463,7 @@ def main():
         ok = write_person(slug, ar, en, cid) and ok
     if not only:
         drop_people_who_left()
+    build_feeds()
     return 0 if ok else 1
 
 
