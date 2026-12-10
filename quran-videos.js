@@ -50,8 +50,6 @@
      visit and then every player on the page is unmuted as it appears. */
   var SOUND_KEY = 'ah-vid-sound';
   var PLAYERS = [];
-  var TOUCH = false;
-  try { TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
   function soundWanted() { try { return sessionStorage.getItem(SOUND_KEY) === '1'; } catch (e) { return false; } }
   function soundRemember() { try { sessionStorage.setItem(SOUND_KEY, '1'); } catch (e) {} }
 
@@ -645,19 +643,13 @@
     function keepSound(player, host) {
       unmute(player);
       setTimeout(function () { unmute(player); }, 400);
-      if (TOUCH && !soundWanted()) soundButton(player, host, 'quiet');
+      /* silent check: when the unmute worked the visitor never sees anything */
       setTimeout(function () {
-        if (unmute(player)) soundButton(player, host, 'loud');
-        else hideSound(host);
+        if (unmute(player)) soundButton(player, host);
       }, 1500);
     }
 
-    function hideSound(host) {
-      var b = host && host.querySelector('.vid-sound');
-      if (b && b.parentNode) b.parentNode.removeChild(b);
-    }
-
-    function soundButton(player, host, mode) {
+    function soundButton(player, host) {
       if (!host) return null;
       var b = host.querySelector('.vid-sound');
       if (!b) {
@@ -682,7 +674,6 @@
         host.appendChild(b);
         fillText(host);
       }
-      b.className = 'vid-sound' + (mode === 'quiet' ? ' is-quiet' : '');
       return b;
     }
 
