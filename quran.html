@@ -105,6 +105,7 @@ h1,h2,h3,p{margin:0}
 .tabs .tab.is-active{background:var(--ink);border-color:var(--ink);color:var(--cream)}
 html[data-theme="dark"] .tabs .tab.is-active{background:var(--red);border-color:var(--red);color:#fff}
 .tabs .tab:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.tabs .tab[hidden]{display:none}
 .panel{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,2.4vw,24px);min-width:0}
 .panel[hidden]{display:none}
 .panel-hint{margin:0;font-size:11.5px;color:var(--muted);line-height:1.5}
@@ -363,6 +364,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 })();
 </script>
 <link rel="stylesheet" href="/quran-videos.css?v=5">
+<link rel="stylesheet" href="/quran-tiktok.css?v=1">
 </head>
 <body>
 
@@ -386,6 +388,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
   <div class="tabs" role="tablist" id="lib-tabs" aria-label="أقسام المكتبة الإسلامية">
     <button class="tab is-active" type="button" role="tab" id="tab-rec" aria-controls="panel-rec" aria-selected="true" data-tab="rec" data-ar="التلاوات القرآنية" data-en="Quran recitations">التلاوات القرآنية</button>
     <button class="tab" type="button" role="tab" id="tab-serm" aria-controls="panel-serm" aria-selected="false" tabindex="-1" data-tab="serm" data-ar="الخطب والمحاضرات" data-en="Sermons and lectures">الخطب والمحاضرات</button>
+    <button class="tab" type="button" role="tab" id="tab-tiktok" aria-controls="panel-tiktok" aria-selected="false" tabindex="-1" data-tab="tiktok" data-ar="تيك توك" data-en="TikTok" hidden>تيك توك</button>
   </div>
 
   <div class="panel" id="panel-rec" role="tabpanel" aria-labelledby="tab-rec" tabindex="0">
@@ -489,6 +492,12 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
     <!-- the sermons card: fill #videos-mount, then drop the hidden attribute -->
     <section class="videos-card" id="videos" aria-label="فيديوهات الشيوخ والقراء" hidden>
       <div id="videos-mount"></div>
+    </section>
+  </div>
+
+  <div class="panel" id="panel-tiktok" role="tabpanel" aria-labelledby="tab-tiktok" tabindex="0" hidden>
+    <section class="videos-card" id="tiktok" aria-label="حسابات الشيوخ على تيك توك" hidden>
+      <div id="tiktok-mount"></div>
     </section>
   </div>
 </main>
@@ -1211,29 +1220,39 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 })();
 </script>
 <script src="/quran-videos.js?v=6" defer></script>
+<script src="/quran-tiktok.js?v=1" defer></script>
 <script>
-/* The library is two tabs. The choice lives in the URL hash so a link can open
-   the sermons tab and a reload keeps whichever tab was open. */
+/* The library is three tabs. The choice lives in the URL hash so a link can open
+   a tab and a reload keeps whichever tab was open. */
 (function () {
   var bar = document.getElementById('lib-tabs');
   if (!bar) return;
   var tabs = [].slice.call(bar.querySelectorAll('[role="tab"]'));
-  var panels = { rec: document.getElementById('panel-rec'), serm: document.getElementById('panel-serm') };
+  var panels = {
+    rec: document.getElementById('panel-rec'),
+    serm: document.getElementById('panel-serm'),
+    tiktok: document.getElementById('panel-tiktok')
+  };
   if (!panels.rec || !panels.serm) return;
+  var hashOf = { rec: '#recitations', serm: '#sermons', tiktok: '#tiktok' };
 
-  function current() { return location.hash === '#sermons' ? 'serm' : 'rec'; }
+  function current() {
+    if (location.hash === '#sermons' && panels.serm) return 'serm';
+    if (location.hash === '#tiktok' && panels.tiktok) return 'tiktok';
+    return 'rec';
+  }
 
   function paint(name) {
-    var isSerm = name === 'serm';
-    panels.rec.hidden = isSerm;
-    panels.serm.hidden = !isSerm;
+    for (var key in panels) {
+      if (panels[key]) panels[key].hidden = key !== name;
+    }
     for (var i = 0; i < tabs.length; i++) {
       var on = tabs[i].getAttribute('data-tab') === name;
       tabs[i].classList.toggle('is-active', on);
       tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
       tabs[i].tabIndex = on ? 0 : -1;
     }
-    if (isSerm) {
+    if (name !== 'rec') {
       var a = window.__quranAudio;
       if (a && !a.paused) a.pause();
     }
@@ -1241,7 +1260,7 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
 
   function show(name, move) {
     paint(name);
-    try { history.replaceState(null, '', name === 'serm' ? '#sermons' : '#recitations'); } catch (e) {}
+    try { history.replaceState(null, '', hashOf[name] || '#recitations'); } catch (e) {}
     if (move) {
       var y = bar.getBoundingClientRect().top + window.pageYOffset - 12;
       if (window.scrollY > y) window.scrollTo(0, y);
