@@ -24,7 +24,13 @@
     ['ahmed-elazab',        'أحمد العزب',          'Ahmed Elazab',        'ahalazab'],
     ['amir-mounir',         'أمير منير',           'Amir Mounir',         'amirmounirofficial'],
     ['mohamed-abu-rayhana', 'محمد أبو ريحانة',     'Mohamed Abu Rayhana', 'muhammadaboraihana'],
-    ['mohamed-elghaleez',   'محمد الغليظ',         'Mohamed Elghaleez',   'moh_elghaleez']
+    ['mohamed-elghaleez',   'محمد الغليظ',         'Mohamed Elghaleez',   'moh_elghaleez'],
+    ['mohamed-hassan',      'محمد حسان',           'Mohamed Hassan',      'shiekh.mohamed.hassaan'],
+    ['amjad-samir',         'أمجد سمير',           'Amjad Samir',         'amgadsamirofficiall'],
+    ['alaa-hamed',          'علاء حامد',           'Alaa Hamed',          'alaa.hamed034'],
+    ['mansour-al-salmi',    'منصور السالمي',       'Mansour Al Salmi',    'mn99y2'],
+    ['yasser-mamdouh',      'ياسر ممدوح',          'Yasser Mamdouh',      'yasser.mamdouh.official'],
+    ['ibrahim-emam',        'إبراهيم إمام (الساخر الهادف)', 'Ibrahim Emam', 'eipo0o']
   ];
 
   var PAGE = 24;                       /* clips added per «شوف المزيد» */
