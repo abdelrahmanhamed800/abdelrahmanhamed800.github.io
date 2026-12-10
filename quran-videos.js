@@ -1,15 +1,21 @@
-/* «الخطب والمحاضرات» — every person's own YouTube channel, played inside the page.
+/* «الخطب والمحاضرات» and «ريلز يوتيوب» — every person's own YouTube channel,
+ * split into two bands and played inside the page.
  *
- * Nothing here touches the network until a visitor taps a person, and nothing
- * loads a video until they tap a video. The list itself is written by the
- * refresh workflow into /videos/<person>/p1.json, p2.json, ... so the section
- * always has something to show even when YouTube is unreachable from the page.
+ * Both tabs open on one mixed feed: everyone together, newest first, each card
+ * carrying the person's photo and name. «شوف المزيد» pages deeper into the same
+ * mix, and «كل الشيوخ» opens the photo + name grid for anyone who wants one
+ * person at a time.
+ *
+ * The feeds are /videos/feed-long.json and /videos/feed-short.json, written by
+ * the refresh workflow, so a tab fetches one small file and not nineteen. A
+ * person's own pages (/videos/<person>/p1.json, ...) are read only when he is
+ * opened, and the band filter is applied there too.
+ *
+ * Nothing here touches the network until a visitor opens a tab, and nothing
+ * loads a video until they tap a video.
  */
 (function () {
   'use strict';
-
-  var MOUNT = document.getElementById('videos-mount');
-  if (!MOUNT) return;
 
   /* slug, Arabic name, English name */
   var PEOPLE = [
@@ -20,7 +26,7 @@
     ['gaber-baghdadi',     'جابر بغدادي',         'Gaber Baghdadi'],
     ['amr-khaled',         'عمرو خالد',           'Amr Khaled'],
     ['alaa-hamed',         'علاء حامد',           'Alaa Hamed'],
-    ['shaarawi',           'محمد متولي الشعراوي', 'Mohamed El-Shaarawi'],
+    ['shaarawi',           'محمد المتولي الشعراوي', 'Mohamed El-Shaarawi'],
     ['abdullah-rushdy',    'عبد الله رشدي',       'Abdullah Rushdy'],
     ['amjad-samir',        'أمجد سمير',           'Amjad Samir'],
     ['mahmoud-alhasanat',  'محمود الحسنات',       'Mahmoud Al Hasanat'],
@@ -34,8 +40,10 @@
     ['mansour-al-salmi',   'منصور السالمي',       'Mansour Al Salmi']
   ];
 
+  var BAND_MIN = 15 * 60;              /* the line between the two tabs */
+  var PAGE = 24;                       /* cards added per «شوف المزيد» */
   var BAD_KEY = 'ah-vid-bad';          /* videos that refused to play here */
-  var state = { slug: null, page: 0, pages: 0, total: 0, meta: null, items: [], open: null };
+  var PAGES = {};                      /* page files, shared by both bands */
 
   function lang() { return document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar'; }
   function t(ar, en) { return lang() === 'en' ? en : ar; }
@@ -60,282 +68,490 @@
   function markBad(id) {
     try { var b = bad(); b[id] = 1; localStorage.setItem(BAD_KEY, JSON.stringify(b)); } catch (e) {}
   }
-
-  /* ---------- the list of people ---------- */
-  function renderPeople() {
-    MOUNT.textContent = '';
-    var head = el('div', 'vid-head');
-    var h = attr(el('h2'), 'الخطب والمحاضرات', 'Sermons and lectures');
-    var sub = attr(el('span'), 'اضغط على الاسم تشوف كل فيديوهاته', 'Tap a name to see all their videos');
-    head.appendChild(h); head.appendChild(sub);
-
-    var grid = el('div', 'vid-people');
-    PEOPLE.forEach(function (p) {
-      var b = el('button', 'vid-person');
-      b.type = 'button';
-      var av = el('span', 'av');
-      var img = el('img');
-      img.src = '/img/people/' + p[0] + '.jpg';
-      img.alt = p[1];
-      img.width = 64; img.height = 64;
-      img.loading = 'lazy'; img.decoding = 'async';
-      var ini = el('span', 'ini', p[1].charAt(0));
-      av.appendChild(ini); av.appendChild(img);
-      img.addEventListener('load', function () { if (ini.parentNode) ini.remove(); });
-      img.addEventListener('error', function () { img.remove(); });
-      var nm = attr(el('span', 'nm'), p[1], p[2]);
-      b.appendChild(av); b.appendChild(nm);
-      b.addEventListener('click', function () { openPerson(p); });
-      grid.appendChild(b);
-    });
-
-    MOUNT.appendChild(head);
-    MOUNT.appendChild(grid);
-  }
-
-  /* ---------- one person ---------- */
-  function openPerson(p) {
-    state.slug = p[0]; state.page = 0; state.pages = 0; state.total = 0;
-    state.meta = null; state.items = []; state.open = null;
-
-    MOUNT.textContent = '';
-    var back = attr(el('button', 'vid-back'), 'رجوع للقائمة', 'Back to the list');
-    back.type = 'button';
-    back.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    back.appendChild(document.createTextNode(t('رجوع للقائمة', 'Back to the list')));
-    back.addEventListener('click', renderPeople);
-    MOUNT.appendChild(back);
-
-    var who = el('div', 'vid-who');
-    var im = el('img');
-    im.src = '/img/people/' + p[0] + '.jpg';
-    im.alt = p[1]; im.width = 52; im.height = 52;
-    im.loading = 'lazy'; im.decoding = 'async';
-    who.appendChild(im);
-    var box = el('div', 't');
-    box.appendChild(attr(el('h3'), p[1], p[2]));
-    var line = attr(el('p'), 'بيتحمّل من قناته الرسمية على يوتيوب', 'Loaded from their own YouTube channel');
-    var extra = el('span', 'vid-extra');
-    box.appendChild(line);
-    box.appendChild(extra);
-    who.appendChild(box);
-    MOUNT.appendChild(who);
-
-    var list = el('div', 'vid-grid');
-    list.id = 'vid-list';
-    var skel = el('div', 'vid-skel', '<i></i><i></i><i></i><i></i><i></i><i></i>');
-    MOUNT.appendChild(skel);
-    MOUNT.appendChild(list);
-    fillText();
-
-    fetchPage(p[0], 1, skel, list, extra, who);
-  }
-
-  function fetchPage(slug, page, skel, list, extra, who) {
-    fetch('/videos/' + slug + '/p' + page + '.json', { cache: 'no-cache' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (data) {
-        if (state.slug !== slug) return;
-        if (skel && skel.parentNode) skel.remove();
-        state.page = page;
-        var vids = (data.videos || []).filter(function (v) { return v[3] !== 0 && !bad()[v[0]]; });
-        state.items = state.items.concat(vids);
-        vids.forEach(function (v) { list.appendChild(videoCard(v)); });
-        if (page === 1) loadMeta(slug, who, extra, list);
-        addMore(slug, page, list);
-      })
-      .catch(function () {
-        if (skel && skel.parentNode) skel.remove();
-        if (page === 1) {
-          var note = attr(el('div', 'vid-note'),
-            'قائمة الفيديوهات مش متاحة دلوقتي. جرّب تاني بعد شوية، أو شوف القناة على يوتيوب.',
-            'The video list is unavailable right now. Try again in a moment, or open the channel on YouTube.');
-          MOUNT.appendChild(note);
-          linkChannel(note, slug);
-        } else {
-          var b = MOUNT.querySelector('.vid-more');
-          if (b) { b.remove(); }
-        }
-      });
-  }
-
-  function loadMeta(slug, who, extra, list) {
-    fetch('/videos/' + slug + '/index.json', { cache: 'no-cache' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (m) {
-        if (state.slug !== slug) return;
-        state.meta = m; state.total = m.total || 0; state.pages = Math.ceil((m.total || 0) / (m.chunk || 60));
-        if (extra && extra.parentNode) {
-          extra.textContent = '';
-          if (m.total) {
-            /* both spellings live on the node, so the page's own language switch
-               and this section's fillText translate it like every other label */
-            var cnt = el('span', 'vid-count');
-            cnt.setAttribute('data-ar', arNumIn(m.total, 'ar') + ' فيديو');
-            cnt.setAttribute('data-en', m.total + ' videos');
-            cnt.textContent = cnt.getAttribute('data-' + lang());
-            extra.appendChild(cnt);
-          }
-          if (m.channel) {
-            if (m.total) extra.appendChild(document.createTextNode(' · '));
-            var a = document.createElement('a');
-            a.href = m.channel; a.target = '_blank'; a.rel = 'noopener';
-            a.setAttribute('data-ar', 'كل الفيديوهات على القناة');
-            a.setAttribute('data-en', 'All videos on the channel');
-            a.textContent = a.getAttribute('data-' + lang());
-            extra.appendChild(a);
-          }
-        }
-        if (list) addMore(slug, state.page, list, true);
-      })
-      .catch(function () {});
-  }
-
-  function linkChannel(host, slug) {
-    var a = document.createElement('a');
-    a.href = 'https://www.youtube.com/@' + slug;
-    a.target = '_blank'; a.rel = 'noopener';
-    a.textContent = t('افتح يوتيوب', 'Open YouTube');
-    host.appendChild(document.createTextNode(' '));
-    host.appendChild(a);
-  }
-
-  function addMore(slug, page, list, replace) {
-    var old = MOUNT.querySelector('.vid-more');
-    if (old) old.remove();
-    if (!state.pages) return;
-    if (page >= state.pages) return;
-    var b = attr(el('button', 'vid-more'), 'شوف المزيد', 'Show more');
-    b.type = 'button';
-    b.addEventListener('click', function () {
-      b.disabled = true;
-      b.textContent = t('بيتحمّل…', 'Loading…');
-      fetchPage(slug, page + 1, null, list);
-    });
-    MOUNT.appendChild(b);
-  }
-
-  function videoCard(v) {
-    var card = el('button', 'vid-item');
-    card.type = 'button';
-    card.setAttribute('data-vid', v[0]);
-    card.setAttribute('data-dur', v[2] || '');
-    card.setAttribute('data-title', v[1] || '');
-    fillCard(card);
-    card.addEventListener('click', function () { play(card); });
-    return card;
-  }
-
-  /* the card as it looks before anyone plays it: thumbnail, length, title */
-  function fillCard(card) {
-    var id = card.getAttribute('data-vid');
-    var dur = card.getAttribute('data-dur');
-    card.textContent = '';
-    var thumb = el('span', 'vid-thumb');
-    var img = el('img');
-    img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
-    img.alt = '';
-    img.loading = 'lazy'; img.decoding = 'async'; img.width = 320; img.height = 180;
-    thumb.appendChild(img);
-    if (dur) thumb.appendChild(el('span', 'dur', dur));
-    thumb.appendChild(el('span', 'play', '<i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.4 5.2v13.6L19 12 8.4 5.2Z" fill="currentColor"/></svg></i>'));
-    card.appendChild(thumb);
-    card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
-  }
-
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-
-  /* ---------- playing ---------- */
-  function play(card) {
-    var id = card.getAttribute('data-vid');
-    if (card.classList.contains('is-open')) return;
-    if (state.open && state.open !== card) closePlayer(state.open);
-    card.classList.add('is-open');
-    card.textContent = '';
-    var frame = el('div', 'vid-frame');
-    var veil = el('div', 'vid-veil');
-    var vimg = el('img');
-    vimg.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
-    vimg.alt = ''; vimg.width = 320; vimg.height = 180;
-    veil.appendChild(vimg);
-    veil.appendChild(el('span', 'vid-spin'));
-    frame.appendChild(veil);
-    var holder = el('div');
-    holder.id = 'ytp-' + id;
-    frame.appendChild(holder);
-    card.appendChild(frame);
-    card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
-    state.open = card;
-
-    /* The frame stays under the thumbnail until the player reports that it is
-       really playing. A video whose owner disabled embedding paints YouTube's
-       "watch it on YouTube" screen inside the frame before the API reports the
-       error; the veil means that screen is never what the visitor sees. */
-    var revealed = false;
-    function reveal() {
-      if (revealed) return;
-      revealed = true;
-      if (veil.parentNode) veil.parentNode.removeChild(veil);
+  /* the listing gives "3:28" or "1:02:15" */
+  function seconds(text) {
+    var parts = String(text || '').split(':');
+    if (!parts.length || parts.length > 3) return 0;
+    var total = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var n = parseInt(parts[i], 10);
+      if (isNaN(n)) return 0;
+      total = total * 60 + n;
     }
-    /* if the browser blocks autoplay the player waits on a tap, and the visitor
-       still needs to see it, so the veil gives up after a few seconds */
-    var guard = setTimeout(reveal, 3000);
-    card.__guard = guard;
-
-    /* the player is built by YouTube's own API, which is the only thing that
-       reports "this video will not play here" (101/150) instead of leaving a
-       dead frame. If the API never arrives, a plain iframe still plays. */
-    loadYT().then(function () {
-      if (!document.getElementById(holder.id) || !window.YT || !window.YT.Player) {
-        return plainFrame(holder, id, reveal);
-      }
-      try {
-        new window.YT.Player(holder.id, {
-          host: 'https://www.youtube-nocookie.com',
-          videoId: id,
-          playerVars: {
-            autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
-            origin: location.origin
-          },
-          events: {
-            onStateChange: function (e) {
-              if (e.data === 1 || e.data === 3) { clearTimeout(guard); reveal(); }
-            },
-            onError: function (e) {
-              if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
-              clearTimeout(guard);
-              markBad(id);
-              if (card.parentNode) card.remove();
-              if (state.open === card) state.open = null;
-              if (!MOUNT.querySelector('.vid-note')) {
-                MOUNT.appendChild(attr(el('div', 'vid-note'),
-                  'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
-                  'That video does not play inside the page, so it was removed from the list.'));
-              }
-            }
-          }
-        });
-      } catch (err) {
-        plainFrame(holder, id, reveal);
-      }
-    }, function () { plainFrame(holder, id, reveal); });
+    return total;
+  }
+  function person(slug) {
+    for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i][0] === slug) return PEOPLE[i];
+    return null;
+  }
+  function avatar(slug, size) {
+    var p = person(slug);
+    var av = el('span', 'av');
+    var img = el('img');
+    img.src = '/img/people/' + slug + '.jpg';
+    img.alt = p ? p[1] : '';
+    img.width = size; img.height = size;
+    img.loading = 'lazy'; img.decoding = 'async';
+    /* the letter is only a fallback for a missing photo, so the photo always
+       covers it: the letter never sits over a face */
+    var ini = el('span', 'ini', p ? p[1].charAt(0) : '');
+    av.appendChild(ini); av.appendChild(img);
+    img.addEventListener('load', function () { if (ini.parentNode) ini.remove(); });
+    img.addEventListener('error', function () { img.remove(); });
+    return av;
   }
 
-  function plainFrame(holder, id, reveal) {
-    var f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + id +
-      '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
-    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-    f.allowFullscreen = true;
-    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    holder.textContent = '';
-    holder.appendChild(f);
-    /* no API to ask, so the frame has to show itself */
-    if (reveal) reveal();
+  /* ---------- one band ---------- */
+  function section(cfg) {
+    var MOUNT = document.getElementById(cfg.mount);
+    if (!MOUNT) return null;
+    var state = { view: 'feed', feed: null, feedTotal: 0, feedShown: 0, slug: null, page: 0, pages: 0, meta: null, shown: 0, open: null };
+
+    function inBand(secs) { return cfg.band === 'long' ? secs >= BAND_MIN : secs < BAND_MIN; }
+
+    function head(titleAr, titleEn, hintAr, hintEn, control) {
+      var h = el('div', 'vid-head');
+      var box = el('div', 'vid-headtext');
+      box.appendChild(attr(el('h2'), titleAr, titleEn));
+      if (hintAr) box.appendChild(attr(el('span'), hintAr, hintEn));
+      h.appendChild(box);
+      if (control) h.appendChild(control);
+      return h;
+    }
+    function pill(ar, en, onclick) {
+      var b = attr(el('button', 'vid-back'), ar, en);
+      b.type = 'button';
+      b.addEventListener('click', onclick);
+      return b;
+    }
+    function countLine(n, total) {
+      var p = el('p', 'vid-longnote vid-countline');
+      var all = total || n;
+      var ar, en;
+      if (all > n) {
+        ar = 'أحدث ' + arNum(group(n)) + ' من ' + arNum(group(all)) + ' فيديو';
+        en = 'Newest ' + group(n) + ' of ' + group(all) + ' videos';
+      } else {
+        ar = arNum(group(n)) + (n === 1 ? ' فيديو' : ' فيديو');
+        en = group(n) + (n === 1 ? ' video' : ' videos');
+      }
+      p.setAttribute('data-ar', ar);
+      p.setAttribute('data-en', en);
+      p.textContent = p.getAttribute('data-' + lang());
+      return p;
+    }
+    function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+    /* ---------- the mixed feed ---------- */
+    function renderFeed() {
+      state.view = 'feed'; state.slug = null; state.open = null;
+      MOUNT.textContent = '';
+      MOUNT.appendChild(head(cfg.titleAr, cfg.titleEn, cfg.feedHintAr, cfg.feedHintEn,
+        pill('كل الشيوخ', 'All sheikhs', function () { renderPeople(); })));
+
+      if (!state.feed) {
+        MOUNT.appendChild(el('div', 'vid-skel', '<i></i><i></i><i></i><i></i><i></i><i></i>'));
+        fillText();
+        loadFeed();
+        return;
+      }
+      if (!state.feed.length) { renderPeople(true); return; }
+
+      MOUNT.appendChild(countLine(state.feed.length, state.feedTotal));
+      var host = el('div', 'vid-host');
+      var grid = el('div', 'vid-grid');
+      host.appendChild(grid);
+      MOUNT.appendChild(host);
+      state.feedShown = 0;
+      moreFeed(grid, host);
+      fillText();
+    }
+
+    function loadFeed() {
+      fetch(cfg.feed, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          state.feed = (d && d.items) || [];
+          state.feedTotal = (d && d.total) || state.feed.length;
+          renderFeed();
+        })
+        .catch(function () {
+          /* no feed file: the grid still works and each person opens as before */
+          state.feed = [];
+          renderPeople(true);
+        });
+    }
+
+    function moreFeed(grid, host) {
+      var from = state.feedShown;
+      var to = Math.min(from + PAGE, state.feed.length);
+      for (var i = from; i < to; i++) grid.appendChild(feedCard(state.feed[i]));
+      state.feedShown = to;
+      var old = host.querySelector('.vid-more');
+      if (old) old.remove();
+      if (state.feedShown < state.feed.length) {
+        var b = attr(el('button', 'vid-more'), 'شوف المزيد', 'Show more');
+        b.type = 'button';
+        b.addEventListener('click', function () { moreFeed(grid, host); });
+        host.appendChild(b);
+        fillText();
+      } else if (state.feed.length) {
+        var tail = el('div', 'vid-note');
+        var go = el('a', '', '');
+        go.href = '#';
+        attr(go, 'شوف فيديوهات كل شيخ على حدة', 'See one sheikh\'s videos at a time');
+        go.addEventListener('click', function (e) { e.preventDefault(); renderPeople(); });
+        tail.appendChild(go);
+        host.appendChild(tail);
+        fillText();
+      }
+    }
+
+    /* one card of the mixed feed: [id, title, duration, slug] */
+    function feedCard(row) {
+      var card = videoCard([row[0], row[1], row[2], 1]);
+      card.classList.add('vid-feeditem');
+      card.setAttribute('data-slug', row[3]);
+      fillCard(card);                     /* rebuilds with the person's row */
+      return card;
+    }
+
+    /* ---------- the grid of people ---------- */
+    function renderPeople(noFeed) {
+      state.view = 'people'; state.slug = null; state.open = null;
+      MOUNT.textContent = '';
+      var back = null;
+      if (!noFeed && state.feed && state.feed.length) {
+        back = pill('أحدث المقاطع', 'Latest clips', renderFeed);
+      }
+      MOUNT.appendChild(head(cfg.titleAr, cfg.titleEn, cfg.hintAr, cfg.hintEn, back));
+      MOUNT.appendChild(attr(el('p', 'vid-longnote'), cfg.noteAr, cfg.noteEn));
+
+      if (noFeed) {
+        var note = attr(el('div', 'vid-note'),
+          'قائمة الفيديوهات مش متاحة دلوقتي. اضغط على أي اسم تشوف فيديوهاته على يوتيوب.',
+          'The video list is unavailable right now. Tap a name to see their videos on YouTube.');
+        MOUNT.appendChild(note);
+      }
+
+      var grid = el('div', 'vid-people');
+      PEOPLE.forEach(function (p) {
+        var b = el('button', 'vid-person');
+        b.type = 'button';
+        b.appendChild(avatar(p[0], 64));
+        b.appendChild(attr(el('span', 'nm'), p[1], p[2]));
+        b.addEventListener('click', function () { openPerson(p); });
+        grid.appendChild(b);
+      });
+      MOUNT.appendChild(grid);
+      fillText();
+    }
+
+    /* ---------- one person ---------- */
+    function openPerson(p) {
+      state.view = 'person'; state.slug = p[0]; state.page = 0; state.pages = 0;
+      state.meta = null; state.shown = 0; state.open = null;
+      MOUNT.textContent = '';
+
+      var back = attr(el('button', 'vid-back'), 'كل الشيوخ', 'All sheikhs');
+      back.type = 'button';
+      back.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      back.appendChild(document.createTextNode(t('كل الشيوخ', 'All sheikhs')));
+      back.addEventListener('click', function () { renderPeople(); });
+      MOUNT.appendChild(back);
+
+      var who = el('div', 'vid-who');
+      var im = el('img');
+      im.src = '/img/people/' + p[0] + '.jpg';
+      im.alt = p[1]; im.width = 52; im.height = 52;
+      im.loading = 'lazy'; im.decoding = 'async';
+      im.addEventListener('error', function () { im.remove(); });
+      who.appendChild(im);
+      var box = el('div', 't');
+      box.appendChild(attr(el('h3'), p[1], p[2]));
+      box.appendChild(attr(el('p'), 'بيتحمّل من قناته الرسمية على يوتيوب', 'Loaded from their own YouTube channel'));
+      var extra = el('span', 'vid-extra');
+      box.appendChild(extra);
+      who.appendChild(box);
+      MOUNT.appendChild(who);
+
+      var list = el('div', 'vid-grid');
+      list.id = 'vid-list-' + cfg.band;
+      var skel = el('div', 'vid-skel', '<i></i><i></i><i></i><i></i><i></i><i></i>');
+      MOUNT.appendChild(skel);
+      MOUNT.appendChild(list);
+      fillText();
+
+      loadMeta(p[0], extra, list);
+      fetchPage(p[0], 1, skel, list);
+    }
+
+    function loadMeta(slug, extra, list) {
+      fetch('/videos/' + slug + '/index.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (m) {
+          if (state.slug !== slug) return;
+          state.meta = m;
+          var total = m.total || 0;
+          var bandTotal = (cfg.band === 'long' ? m.long : m.short);
+          state.pages = Math.ceil(total / (m.chunk || 60));
+          if (extra && extra.parentNode) {
+            extra.textContent = '';
+            var n = typeof bandTotal === 'number' ? bandTotal : state.shown;
+            if (n) {
+              var cnt = el('span', 'vid-count');
+              cnt.setAttribute('data-ar', arNumIn(n, 'ar') + ' فيديو');
+              cnt.setAttribute('data-en', n + ' videos');
+              cnt.textContent = cnt.getAttribute('data-' + lang());
+              extra.appendChild(cnt);
+            }
+            if (m.channel) {
+              if (n) extra.appendChild(document.createTextNode(' · '));
+              var a = document.createElement('a');
+              a.href = m.channel; a.target = '_blank'; a.rel = 'noopener';
+              a.setAttribute('data-ar', 'كل الفيديوهات على القناة');
+              a.setAttribute('data-en', 'All videos on the channel');
+              a.textContent = a.getAttribute('data-' + lang());
+              extra.appendChild(a);
+            }
+          }
+          if (list && state.page) addMore(slug, state.page, list);
+        })
+        .catch(function () {});
+    }
+
+    function pageData(slug, page) {
+      var key = slug + '/' + page;
+      if (PAGES[key]) return Promise.resolve(PAGES[key]);
+      return fetch('/videos/' + slug + '/p' + page + '.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) { PAGES[key] = d; return d; });
+    }
+
+    /* a page file can hold nothing for this band, so keep walking until this
+       band has something to show or the pages run out */
+    function fetchPage(slug, page, skel, list) {
+      pageData(slug, page).then(function (data) {
+        if (state.slug !== slug) return;
+        state.page = page;
+        var rows = (data.videos || []).filter(function (v) {
+          return v[3] !== 0 && !bad()[v[0]] && inBand(seconds(v[2]));
+        });
+        state.shown += rows.length;
+        rows.forEach(function (v) { list.appendChild(videoCard(v)); });
+        var pages = state.pages || Math.ceil(((state.meta && state.meta.total) || 0) /
+          ((state.meta && state.meta.chunk) || 60));
+        if (!rows.length && page < Math.max(pages, page + 1) && page < 500) {
+          fetchPage(slug, page + 1, skel, list);
+          return;
+        }
+        if (skel && skel.parentNode) skel.remove();
+        if (!state.shown) emptyOrError(slug);
+        addMore(slug, page, list);
+      }).catch(function () {
+        if (skel && skel.parentNode) skel.remove();
+        if (state.slug !== slug) return;
+        if (page === 1) emptyOrError(slug);
+        else {
+          var b = MOUNT.querySelector('.vid-more');
+          if (b) b.remove();
+        }
+      });
+    }
+
+    function emptyOrError(slug) {
+      if (MOUNT.querySelector('.vid-note')) return;
+      var note = attr(el('div', 'vid-note'), cfg.emptyAr, cfg.emptyEn);
+      MOUNT.appendChild(note);
+      linkChannel(note, slug);
+      fillText();
+    }
+
+    function linkChannel(host, slug) {
+      var a = document.createElement('a');
+      a.href = 'https://www.youtube.com/@' + slug;
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = t('افتح يوتيوب', 'Open YouTube');
+      host.appendChild(document.createTextNode(' '));
+      host.appendChild(a);
+    }
+
+    function addMore(slug, page, list) {
+      var old = MOUNT.querySelector('.vid-more');
+      if (old) old.remove();
+      if (!state.pages || page >= state.pages) return;
+      var b = attr(el('button', 'vid-more'), 'شوف المزيد', 'Show more');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        b.textContent = t('بيتحمّل…', 'Loading…');
+        fetchPage(slug, page + 1, null, list);
+      });
+      MOUNT.appendChild(b);
+    }
+
+    function videoCard(v) {
+      var card = el('button', 'vid-item');
+      card.type = 'button';
+      card.setAttribute('data-vid', v[0]);
+      card.setAttribute('data-dur', v[2] || '');
+      card.setAttribute('data-title', v[1] || '');
+      fillCard(card);
+      card.addEventListener('click', function () { play(card); });
+      return card;
+    }
+
+    /* in the mixed feed each card says whose clip it is */
+    function prow(card) {
+      var slug = card.getAttribute('data-slug');
+      if (!slug) return;
+      var p = person(slug);
+      var top = el('span', 'vid-prow');
+      top.appendChild(avatar(slug, 26));
+      top.appendChild(attr(el('span', 'vid-pname'), p ? p[1] : '', p ? p[2] : ''));
+      card.appendChild(top);
+    }
+
+    /* the card as it looks before anyone plays it: thumbnail, length, title */
+    function fillCard(card) {
+      var id = card.getAttribute('data-vid');
+      var dur = card.getAttribute('data-dur');
+      var slug = card.getAttribute('data-slug');
+      card.textContent = '';
+      prow(card);
+      var thumb = el('span', 'vid-thumb');
+      var img = el('img');
+      img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+      img.alt = '';
+      img.loading = 'lazy'; img.decoding = 'async'; img.width = 320; img.height = 180;
+      thumb.appendChild(img);
+      if (dur) thumb.appendChild(el('span', 'dur', dur));
+      thumb.appendChild(el('span', 'play', '<i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.4 5.2v13.6L19 12 8.4 5.2Z" fill="currentColor"/></svg></i>'));
+      card.appendChild(thumb);
+      card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
+    }
+
+    /* ---------- playing ---------- */
+    function play(card) {
+      var id = card.getAttribute('data-vid');
+      if (card.classList.contains('is-open')) return;
+      if (state.open && state.open !== card) closePlayer(state.open);
+      card.classList.add('is-open');
+      card.textContent = '';
+      prow(card);
+      var frame = el('div', 'vid-frame');
+      var veil = el('div', 'vid-veil');
+      var vimg = el('img');
+      vimg.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+      vimg.alt = ''; vimg.width = 320; vimg.height = 180;
+      veil.appendChild(vimg);
+      veil.appendChild(el('span', 'vid-spin'));
+      frame.appendChild(veil);
+      var holder = el('div');
+      holder.id = 'ytp-' + cfg.band + '-' + id;
+      frame.appendChild(holder);
+      card.appendChild(frame);
+      card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
+      state.open = card;
+
+      /* The frame stays under the thumbnail until the player reports that it is
+         really playing. A video whose owner disabled embedding paints YouTube's
+         "watch it on YouTube" screen inside the frame before the API reports the
+         error; the veil means that screen is never what the visitor sees. */
+      var revealed = false;
+      function reveal() {
+        if (revealed) return;
+        revealed = true;
+        if (veil.parentNode) veil.parentNode.removeChild(veil);
+      }
+      /* if the browser blocks autoplay the player waits on a tap, and the visitor
+         still needs to see it, so the veil gives up after a few seconds */
+      var guard = setTimeout(reveal, 3000);
+      card.__guard = guard;
+
+      /* the player is built by YouTube's own API, which is the only thing that
+         reports "this video will not play here" (101/150) instead of leaving a
+         dead frame. If the API never arrives, a plain iframe still plays. */
+      loadYT().then(function () {
+        if (!document.getElementById(holder.id) || !window.YT || !window.YT.Player) {
+          return plainFrame(holder, id, reveal);
+        }
+        try {
+          new window.YT.Player(holder.id, {
+            host: 'https://www.youtube-nocookie.com',
+            videoId: id,
+            playerVars: {
+              autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1,
+              origin: location.origin
+            },
+            events: {
+              onStateChange: function (e) {
+                if (e.data === 1 || e.data === 3) { clearTimeout(guard); reveal(); }
+              },
+              onError: function (e) {
+                if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+                clearTimeout(guard);
+                markBad(id);
+                if (card.parentNode) card.remove();
+                if (state.open === card) state.open = null;
+                if (!MOUNT.querySelector('.vid-note')) {
+                  MOUNT.appendChild(attr(el('div', 'vid-note'),
+                    'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
+                    'That video does not play inside the page, so it was removed from the list.'));
+                }
+              }
+            }
+          });
+        } catch (err) {
+          plainFrame(holder, id, reveal);
+        }
+      }, function () { plainFrame(holder, id, reveal); });
+    }
+
+    function plainFrame(holder, id, reveal) {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id +
+        '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
+      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      f.allowFullscreen = true;
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      holder.textContent = '';
+      holder.appendChild(f);
+      if (reveal) reveal();
+    }
+
+    function closePlayer(card) {
+      if (!card) return;
+      if (card.__guard) { clearTimeout(card.__guard); card.__guard = null; }
+      card.classList.remove('is-open');
+      fillCard(card);
+      if (state.open === card) state.open = null;
+    }
+
+    function fillText(host) {
+      var nodes = (host || MOUNT).querySelectorAll('[data-ar]');
+      for (var i = 0; i < nodes.length; i++) {
+        var v = nodes[i].getAttribute('data-' + lang());
+        if (v != null && nodes[i].textContent !== v) nodes[i].textContent = v;
+      }
+    }
+
+    var box = document.getElementById(cfg.section);
+    if (box) box.hidden = false;
+    /* the tab and the panel ship hidden; they appear once this file runs */
+    var tab = document.getElementById(cfg.tab);
+    if (tab) tab.hidden = false;
+
+    return {
+      mount: MOUNT,
+      fillText: fillText,
+      renderFeed: renderFeed
+    };
   }
 
   /* the iframe player API, loaded once, and only when someone plays something */
@@ -358,36 +574,54 @@
     return ytReady;
   }
 
-  function closePlayer(card) {
-    if (!card) return;
-    if (card.__guard) { clearTimeout(card.__guard); card.__guard = null; }
-    card.classList.remove('is-open');
-    fillCard(card);
-    if (state.open === card) state.open = null;
-  }
+  var lectures = section({
+    mount: 'videos-mount', section: 'videos', tab: 'tab-serm', band: 'long',
+    feed: '/videos/feed-long.json',
+    titleAr: 'الخطب والمحاضرات', titleEn: 'Sermons and lectures',
+    feedHintAr: 'محاضرات الشيوخ كلها مع بعض، الأحدث الأول', feedHintEn: 'Everyone\'s lectures together, newest first',
+    hintAr: 'اضغط على الاسم تشوف محاضراته وخطبه', hintEn: 'Tap a name to see their lectures',
+    noteAr: 'المحاضرات والخطب من ١٥ دقيقة وأكثر', noteEn: 'Lectures and sermons of 15 minutes and up',
+    emptyAr: 'مفيش محاضرات من ١٥ دقيقة على قناته لحد دلوقتي.',
+    emptyEn: 'Nothing of 15 minutes or more on the channel yet.'
+  });
 
-  /* the page swaps text on [data-ar]/[data-en] itself; only our own
-     generated strings need a nudge */
-  /* The page fills every [data-ar] element once at load, before this section
-     exists, and again only when the language is switched. Labels built later
-     would stay empty, so fill them here on every build and after a switch. */
-  function fillText(host) {
-    var nodes = (host || MOUNT).querySelectorAll('[data-ar]');
-    for (var i = 0; i < nodes.length; i++) {
-      var v = nodes[i].getAttribute('data-' + lang());
-      if (v != null && nodes[i].textContent !== v) nodes[i].textContent = v;
+  var reels = section({
+    mount: 'reels-mount', section: 'reels', tab: 'tab-reels', band: 'short',
+    feed: '/videos/feed-short.json',
+    titleAr: 'ريلز يوتيوب', titleEn: 'YouTube reels',
+    feedHintAr: 'مقاطع الشيوخ القصيرة كلها مع بعض، الأحدث الأول', feedHintEn: 'Everyone\'s short clips together, newest first',
+    hintAr: 'اضغط على الاسم تشوف مقاطعه القصيرة', hintEn: 'Tap a name to see their short clips',
+    noteAr: 'مقاطع أقل من ١٥ دقيقة', noteEn: 'Clips under 15 minutes',
+    emptyAr: 'مفيش مقاطع قصيرة على قناته لحد دلوقتي.',
+    emptyEn: 'No short clips on the channel yet.'
+  });
+
+  /* the panels ship hidden; the feeds load the first time a tab is opened */
+  function wire(sec, panelId) {
+    if (!sec) return;
+    var panel = document.getElementById(panelId);
+    var started = false;
+    function kick() {
+      if (started || !panel || panel.hidden) return;
+      started = true;
+      sec.renderFeed();
+    }
+    if (!panel) { kick(); return; }
+    if (panel.hidden) {
+      if (window.MutationObserver) new MutationObserver(kick).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    } else {
+      kick();
     }
   }
+  wire(lectures, 'panel-serm');
+  wire(reels, 'panel-reels');
 
+  /* the page swaps language in place; every label this file built carries both
+     texts, so nothing has to be fetched again */
   var prevLang = window.__pvLang;
   window.__pvLang = function () {
     if (typeof prevLang === 'function') prevLang();
-    if (!state.slug) renderPeople();
-    fillText();
+    if (lectures) lectures.fillText();
+    if (reels) reels.fillText();
   };
-
-  renderPeople();
-  fillText();
-  var section = document.getElementById('videos');
-  if (section) section.hidden = false;
 })();
