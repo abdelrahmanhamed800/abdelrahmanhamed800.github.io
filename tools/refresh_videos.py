@@ -345,7 +345,7 @@ def embeddable(vid):
 def previous(slug):
     """What is already committed for this person: {video_id: emb} plus the avatar."""
     path = os.path.join(OUT, slug, "index.json")
-    old = {"emb": {}, "avatar": "", "ts": {}}
+    old = {"emb": {}, "avatar": "", "ts": {}, "src": {}}
     try:
         with open(path, encoding="utf-8") as f:
             meta = json.load(f)
@@ -361,6 +361,8 @@ def previous(slug):
                     old["emb"][v[0]] = None if (known is False and stale) else known
                     if len(v) > 4 and isinstance(v[4], int) and v[4]:
                         old["ts"][v[0]] = v[4]
+                        if len(v) > 5 and isinstance(v[5], int):
+                            old["src"][v[0]] = v[5]
     except Exception:
         pass
     return old
@@ -433,12 +435,18 @@ def write_person(slug, ar, en, channel_id):
     rows = []
     for vid, title, dur, when in vids:
         ts = old["ts"].get(vid) or exact.get(vid)
+        # 0 = exact (channel feed or the clip's own page), 1 = the listing's
+        # relative "قبل ..." text, 2 = no date at all, -1 = from before tagging
+        src = old["src"].get(vid, -1)
         if not ts:
             age = age_seconds(when)
             # first sighting: the listing's own "قبل ..." text, turned into a time.
             # Coarse for old videos, exact enough to order the newest ones.
             ts = now - age if age is not None else 0
-        rows.append([vid, title, dur, None, ts])
+            src = 1 if ts else 2
+        elif vid in exact:
+            src = 0
+        rows.append([vid, title, dur, None, ts, src])
 
     # What is still undated is the older Shorts: the Shorts tab has no date field
     # and the channel feed only reaches back 15 uploads. Ask each clip's own page,
@@ -450,6 +458,7 @@ def write_person(slug, ar, en, channel_id):
             d = short_date(r[0])
             if d:
                 r[4] = d
+                r[5] = 0
                 got += 1
                 misses = 0
             else:
@@ -557,7 +566,11 @@ def build_feeds():
                 (dated if ts > 0 else undated).append((ts, slug, r))
         dated.sort(key=lambda t: (t[0], t[1]), reverse=True)
         total = len(dated) + len(undated)
-        items = mix(dated, FEED) + mix(undated, FEED_TAIL)
+        head = dated[:FEED]
+        # newest first, full stop: no round robin here, or a clip published
+        # yesterday can land above one published this morning
+        items = [[row[0], row[1], row[2], slug] for ts, slug, row in head] + \
+            mix(undated, FEED_TAIL)
         path = os.path.join(OUT, "feed-" + band + ".json")
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -565,8 +578,22 @@ def build_feeds():
                        "dated": min(len(dated), FEED), "items": items}, f,
                       ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp, path)
-        print(f"feed-{band}: {min(len(dated), FEED)} dated + "
-              f"{len(items) - min(len(dated), FEED)} undated of {total} total")
+        print(f"feed-{band}: {len(head)} dated + "
+              f"{len(items) - len(head)} undated of {total} total")
+        # what this feed is built on, so a bad timestamp shows up in the log
+        inv = sum(1 for a, b in zip(head, head[1:]) if a[0] < b[0])
+        bad = [ts for ts, _, _ in dated if ts > time.time() + 86400 or ts < 946684800]
+        srcs = {}
+        for _, _, row in dated:
+            k = row[5] if len(row) > 5 and isinstance(row[5], int) else -1
+            srcs[k] = srcs.get(k, 0) + 1
+        names = {0: "exact", 1: "from listing age", 2: "undated", -1: "untagged"}
+        print("  order: %d inversions in the dated block; timestamps: %s; "
+              "suspicious: %d" % (inv, ", ".join(
+                  "%s %d" % (names.get(k, k), v) for k, v in sorted(srcs.items())), len(bad)))
+        if bad:
+            print("  ! %d dated item(s) carry a timestamp that cannot be right "
+                  "(future or before 2000)" % len(bad))
 
 
 def mix(pool, cap):
