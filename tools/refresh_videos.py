@@ -23,18 +23,26 @@ MAX_PAGES = 500     # hard stop, keeps a runaway channel from hammering the API
 
 PEOPLE = [
     # slug, Arabic name, English name, channel id
-    ("islam-sobhi",       "إسلام صبحي",        "Islam Sobhi",         "UCzU3jMTL1mFb3Ql9g-pRn9A"),
-    ("ramadan-tokhy",     "رمضان الطوخي",      "Ramadan El Tokhy",    "UCm8wueTk9Nkjlg7XTbexUcQ"),
-    ("mustafa-berzawy",   "مصطفى البرزاوي",    "Mostafa Al Berzawy",  "UCWZ3-vzITmkxtZ7gvrqU_zA"),
-    ("tawfik-abueldehab", "توفيق أبو الدهب",   "Tawfik Abu Al Dehab", "UC78GQifoHhVL9a_WMf5l8aA"),
-    ("mustafa-hosny",     "مصطفى حسني",        "Mustafa Hosny",       "UCwttCEi9Fq1DgTd5Anil6rQ"),
-    ("hazem-shouman",     "حازم شومان",        "Hazem Shouman",       "UCPuLTQ4ftEgpxfdSlN3Guhg"),
-    ("mohamed-hassan",    "محمد حسان",         "Mohamed Hassan",      "UCr4Kz8-cozLWzGYa1WICePw"),
-    ("gaber-baghdadi",    "جابر بغدادي",       "Gaber Baghdadi",      "UCRta7NfnutI6bP7FQSin1ag"),
-    ("amr-khaled",        "عمرو خالد",         "Amr Khaled",          "UCjxcF4A7pCyWsuJcZOymF_g"),
-    ("alaa-hamed",        "علاء حامد",         "Alaa Hamed",          "UCwLgnvgp32d8bHtQljXqWeQ"),
-    ("shaarawi",          "محمد متولي الشعراوي", "Mohamed Metwalli El-Shaarawi", "UCijSEIUA72pyzSNOf_lx5ng"),
-    ("abdullah-rushdy",   "عبد الله رشدي",     "Abdullah Rushdy",     "UCb5kp2EMETR2RCR1kT0c26g"),
+    ("islam-sobhi",        "إسلام صبحي",        "Islam Sobhi",         "UCzU3jMTL1mFb3Ql9g-pRn9A"),
+    ("mustafa-hosny",      "مصطفى حسني",        "Mustafa Hosny",       "UCwttCEi9Fq1DgTd5Anil6rQ"),
+    ("hazem-shouman",      "حازم شومان",        "Hazem Shouman",       "UCPuLTQ4ftEgpxfdSlN3Guhg"),
+    ("mohamed-hassan",     "محمد حسان",         "Mohamed Hassan",      "UCr4Kz8-cozLWzGYa1WICePw"),
+    ("gaber-baghdadi",     "جابر بغدادي",       "Gaber Baghdadi",      "UCRta7NfnutI6bP7FQSin1ag"),
+    ("amr-khaled",         "عمرو خالد",         "Amr Khaled",          "UCjxcF4A7pCyWsuJcZOymF_g"),
+    ("alaa-hamed",         "علاء حامد",         "Alaa Hamed",          "UCwLgnvgp32d8bHtQljXqWeQ"),
+    ("shaarawi",           "محمد متولي الشعراوي", "Mohamed Metwalli El-Shaarawi", "UCijSEIUA72pyzSNOf_lx5ng"),
+    ("abdullah-rushdy",    "عبد الله رشدي",     "Abdullah Rushdy",     "UCb5kp2EMETR2RCR1kT0c26g"),
+    ("amjad-samir",        "أمجد سمير",         "Amjad Samir",         "UC_FFy2YxiElNMba-t-6VwTA"),
+    ("samir-moustafa",     "سمير مصطفى",        "Samir Moustafa",      "UCch6Y4YgssEzMa4Q5zw4xjw"),
+    ("mahmoud-alhasanat",  "محمود الحسنات",     "Mahmoud Al Hasanat",  "UCTsAN8CeCY5zJ_SA8kekTXg"),
+    ("waleed-ismail",      "وليد إسماعيل",      "Waleed Ismail",       "UC_UgKbgJ0eyMHkewdRvXVXA"),
+    ("ahmed-elazab",       "أحمد العزب",        "Ahmed Elazab",        "UCAhQ6OE0QwGmoIKdQFwTn2w"),
+    ("amir-mounir",        "أمير منير",         "Amir Mounir",         "UCp479sePW_R7NM8AhPyUDoQ"),
+    ("yasser-mamdouh",     "ياسر ممدوح",        "Yasser Mamdouh",      "UC4a5m_aUZQ-PARanwoOKHAw"),
+    ("mohamed-abu-rayhana","محمد أبو ريحانة",   "Mohamed Abu Rayhana", "UCqbEsHFE8hbJbIWql-hqO8A"),
+    ("mohamed-elghaleez",  "محمد الغليظ",       "Mohamed Elghaleez",   "UC87hmYpPnVdgmv4bvs0V-eg"),
+    ("ibrahim-emam",       "إبراهيم إمام (الساخر الهادف)", "Ibrahim Emam", "UC6lo-OOraLw7X94V2XKNnA"),
+    ("mansour-al-salmi",   "منصور السالمي",     "Mansour Al Salmi",    "UCHk_JjLaI5jBoLzkmQgVYIA"),
 ]
 
 
