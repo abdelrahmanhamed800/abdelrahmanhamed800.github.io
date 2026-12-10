@@ -53,6 +53,15 @@ jobs:
             git push
           fi
 
+      # The TikTok side needs a real browser fingerprint. yt-dlp drives it and
+      # curl_cffi supplies the impersonation; 0.17 changed that and broke the
+      # profile reads, so both are pinned. Non-fatal on purpose: a pip hiccup
+      # must never take the study page refresh down with it.
+      - name: Install the TikTok reader
+        run: |
+          python3 -m pip install --disable-pip-version-check "yt-dlp==2026.12.6" "curl_cffi==0.16.3"
+        continue-on-error: true
+
       - name: Rebuild the sermons and lectures list from the channels
         run: python3 tools/refresh_videos.py
         continue-on-error: true
