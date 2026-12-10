@@ -247,6 +247,10 @@ html.vid-locked,html.vid-locked body{overflow:hidden!important}
   box-shadow:0 8px 24px -10px rgba(0,0,0,.9);
 }
 .vid-sound:hover,.vid-sound:focus-visible{background:rgba(10,4,3,.92)}
+/* on a touch screen the control is there from the first frame, small and quiet,
+   and it goes away the moment the player reports sound */
+.vid-sound.is-quiet{padding:7px 12px;font-size:11.5px;opacity:.78}
+.vid-sound.is-quiet:hover,.vid-sound.is-quiet:focus-visible{opacity:1}
 .vid-fshead{
   position:absolute;top:0;inset-inline:0;z-index:3;
   padding:10px 58px 26px;text-align:start;
