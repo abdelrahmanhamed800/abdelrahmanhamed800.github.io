@@ -215,25 +215,6 @@ html.tt-locked,html.tt-locked body{overflow:hidden!important}
   backdrop-filter:blur(3px);
 }
 .tt-expand:hover,.tt-expand:focus-visible{background:rgba(10,4,3,.86)}
-.tt-item.is-full .tt-expand{display:none}
-.tt-item.is-full{
-  position:fixed;inset:0;z-index:200;display:block;
-  background:#000;border:0;border-radius:0;box-shadow:none;
-  overflow:hidden;transform:none;
-}
-.tt-item.is-full:hover{transform:none;box-shadow:none}
-.tt-item.is-full .tt-frame{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
-.tt-item.is-full .tt-who-row{
-  position:absolute;top:0;inset-inline:0;z-index:4;
-  padding:12px 56px 22px 14px;
-  background:linear-gradient(180deg,rgba(0,0,0,.66),rgba(0,0,0,0));
-}
-.tt-item.is-full .tt-who-name{color:#f3ece8}
-.tt-item.is-full .tt-title{
-  position:absolute;inset-inline:0;top:46px;z-index:4;
-  padding:0 16px;color:#f3ece8;font-size:12px;text-align:start;
-}
-.tt-item.is-full .tt-close{display:none}
 .tt-fsbtn{
   position:absolute;z-index:5;display:grid;place-items:center;
   width:38px;height:38px;padding:0;border:0;border-radius:50%;
@@ -242,6 +223,35 @@ html.tt-locked,html.tt-locked body{overflow:hidden!important}
 }
 .tt-fsbtn:hover,.tt-fsbtn:focus-visible{background:rgba(22,14,12,.88)}
 .tt-fsclose{top:8px;inset-inline-end:8px}
-.tt-fsnext{inset-inline-end:6px;top:50%;transform:translateY(-50%)}
-.tt-fsprev{inset-inline-start:6px;top:50%;transform:translateY(-50%)}
-html[dir="rtl"] .tt-fsnext svg,html[dir="rtl"] .tt-fsprev svg{transform:scaleX(-1)}
+
+/* the run of clips: one per screen, scrolled like TikTok */
+.tt-fs{position:fixed;inset:0;z-index:200;background:#000}
+.tt-fsslides{
+  height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;outline:none;
+}
+.tt-fsslides::-webkit-scrollbar{display:none}
+.tt-fsslide{
+  position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;
+  background:#000;
+}
+.tt-fsplayer{position:absolute;inset:0}
+.tt-fsplayer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.tt-fshead{
+  position:absolute;top:0;inset-inline:0;z-index:3;
+  padding:10px 58px 26px;text-align:start;
+  background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0));
+  pointer-events:none;
+}
+.tt-fshead .tt-who-name{color:#f3ece8}
+.tt-fswho{
+  display:flex;align-items:center;gap:8px;max-width:100%;
+  color:#f3ece8;font-size:12px;font-weight:700;
+  text-shadow:0 1px 4px rgba(0,0,0,.85);
+}
+.tt-fstitle{
+  margin:6px 0 0;color:#f3ece8;font-size:12px;line-height:1.5;font-weight:600;
+  text-align:start;text-shadow:0 1px 4px rgba(0,0,0,.85);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
