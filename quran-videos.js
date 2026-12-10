@@ -110,7 +110,7 @@
   function section(cfg) {
     var MOUNT = document.getElementById(cfg.mount);
     if (!MOUNT) return null;
-    var state = { view: 'feed', feed: null, feedTotal: 0, feedShown: 0, slug: null, page: 0, pages: 0, meta: null, shown: 0, open: null };
+    var state = { view: 'feed', feed: null, feedTotal: 0, feedShown: 0, slug: null, page: 0, pages: 0, meta: null, shown: 0, open: null, full: null };
 
     function inBand(secs) { return cfg.band === 'long' ? secs >= BAND_MIN : secs < BAND_MIN; }
 
@@ -149,6 +149,7 @@
 
     /* ---------- the mixed feed ---------- */
     function renderFeed() {
+      collapse(state.full);
       state.view = 'feed'; state.slug = null; state.open = null;
       MOUNT.textContent = '';
       MOUNT.appendChild(head(cfg.titleAr, cfg.titleEn, cfg.feedHintAr, cfg.feedHintEn,
@@ -223,6 +224,7 @@
 
     /* ---------- the grid of people ---------- */
     function renderPeople(noFeed) {
+      collapse(state.full);
       state.view = 'people'; state.slug = null; state.open = null;
       MOUNT.textContent = '';
       var back = null;
@@ -254,6 +256,7 @@
 
     /* ---------- one person ---------- */
     function openPerson(p) {
+      collapse(state.full);
       state.view = 'person'; state.slug = p[0]; state.page = 0; state.pages = 0;
       state.meta = null; state.shown = 0; state.open = null;
       MOUNT.textContent = '';
@@ -396,13 +399,23 @@
     }
 
     function videoCard(v) {
-      var card = el('button', 'vid-item');
-      card.type = 'button';
+      var card = el('div', 'vid-item');
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
       card.setAttribute('data-vid', v[0]);
       card.setAttribute('data-dur', v[2] || '');
       card.setAttribute('data-title', v[1] || '');
       fillCard(card);
-      card.addEventListener('click', function () { play(card); });
+      card.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.vid-expand,.vid-fsbtn')) return;
+        play(card);
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          play(card);
+        }
+      });
       return card;
     }
 
@@ -432,8 +445,86 @@
       thumb.appendChild(img);
       if (dur) thumb.appendChild(el('span', 'dur', dur));
       thumb.appendChild(el('span', 'play', '<i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.4 5.2v13.6L19 12 8.4 5.2Z" fill="currentColor"/></svg></i>'));
+      if (cfg.band === 'short') thumb.appendChild(expandButton(card));
       card.appendChild(thumb);
       card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
+    }
+
+    /* ---------- the clip filling the screen ---------- */
+    function expandButton(card) {
+      var b = el('button', 'vid-expand',
+        '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">' +
+        '<path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5" fill="none" ' +
+        'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" ' +
+        'stroke-linejoin="round"/></svg>');
+      b.type = 'button';
+      b.setAttribute('data-ar-label', 'ملء الشاشة');
+      b.setAttribute('data-en-label', 'Full screen');
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        expand(card);
+      });
+      return b;
+    }
+
+    /* The card itself becomes the full screen. Nothing is moved or rebuilt, so
+       the player inside it keeps playing straight through the transition. */
+    function expand(card) {
+      if (state.full === card) return;
+      if (state.full) collapse(state.full);
+      if (!card.classList.contains('is-open')) play(card);
+      card.classList.add('is-full');
+      state.full = card;
+      document.documentElement.classList.add('vid-locked');
+      card.appendChild(fsButton(card, 'close'));
+      var list = siblings(card);
+      var at = list.indexOf(card);
+      if (at > 0) card.appendChild(fsButton(card, 'prev', list[at - 1]));
+      if (at > -1 && at < list.length - 1) card.appendChild(fsButton(card, 'next', list[at + 1]));
+      fillText();
+    }
+
+    function collapse(card) {
+      if (!card) return;
+      card.classList.remove('is-full');
+      var btns = card.querySelectorAll('.vid-fsbtn');
+      for (var i = 0; i < btns.length; i++) btns[i].remove();
+      if (state.full === card) state.full = null;
+      if (!document.querySelector('.vid-item.is-full')) {
+        document.documentElement.classList.remove('vid-locked');
+      }
+    }
+
+    function siblings(card) {
+      var grid = card.parentNode;
+      if (!grid) return [card];
+      return [].slice.call(grid.querySelectorAll('.vid-item'));
+    }
+
+    function fsButton(card, kind, target) {
+      var icons = {
+        close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
+               'stroke-width="2.2" stroke-linecap="round"/>',
+        next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" ' +
+              'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+        prev: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" ' +
+              'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+      };
+      var size = kind === 'close' ? 18 : 22;
+      var b = el('button', 'vid-fsbtn vid-fs' + kind,
+        '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
+        '" aria-hidden="true">' + icons[kind] + '</svg>');
+      b.type = 'button';
+      var ar = kind === 'close' ? 'رجوع' : (kind === 'next' ? 'المقطع اللي بعده' : 'المقطع اللي قبله');
+      var en = kind === 'close' ? 'Back' : (kind === 'next' ? 'Next clip' : 'Previous clip');
+      b.setAttribute('data-ar-label', ar);
+      b.setAttribute('data-en-label', en);
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (kind === 'close') collapse(card);
+        else expand(target);
+      });
+      return b;
     }
 
     /* ---------- playing ---------- */
@@ -497,6 +588,7 @@
                 if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
                 clearTimeout(guard);
                 markBad(id);
+                collapse(card);
                 if (card.parentNode) card.remove();
                 if (state.open === card) state.open = null;
                 if (!MOUNT.querySelector('.vid-note')) {
@@ -527,6 +619,7 @@
 
     function closePlayer(card) {
       if (!card) return;
+      collapse(card);
       if (card.__guard) { clearTimeout(card.__guard); card.__guard = null; }
       card.classList.remove('is-open');
       fillCard(card);
@@ -534,12 +627,22 @@
     }
 
     function fillText(host) {
-      var nodes = (host || MOUNT).querySelectorAll('[data-ar]');
+      var scope = host || MOUNT;
+      var nodes = scope.querySelectorAll('[data-ar]');
       for (var i = 0; i < nodes.length; i++) {
         var v = nodes[i].getAttribute('data-' + lang());
         if (v != null && nodes[i].textContent !== v) nodes[i].textContent = v;
       }
+      var labelled = scope.querySelectorAll('[data-ar-label]');
+      for (var j = 0; j < labelled.length; j++) {
+        var a = labelled[j].getAttribute('data-' + lang() + '-label');
+        if (a) labelled[j].setAttribute('aria-label', a);
+      }
     }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && state.full) collapse(state.full);
+    });
 
     var box = document.getElementById(cfg.section);
     if (box) box.hidden = false;
