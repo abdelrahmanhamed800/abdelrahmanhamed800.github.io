@@ -215,6 +215,7 @@ html.tt-locked,html.tt-locked body{overflow:hidden!important}
   backdrop-filter:blur(3px);
 }
 .tt-expand:hover,.tt-expand:focus-visible{background:rgba(10,4,3,.86)}
+.tt-item.is-full .tt-expand{display:none}
 .tt-item.is-full{
   position:fixed;inset:0;z-index:200;display:block;
   background:#000;border:0;border-radius:0;box-shadow:none;
