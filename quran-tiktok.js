@@ -460,10 +460,12 @@
     } catch (err) {}
   }
 
+  /* One command only, and only until it lands. play and changeVolume are
+     deliberately absent: the player is already playing at volume 100 by the
+     time it answers, and poking it mid-start is what made the sound jolt. */
   function askSound(frame) {
-    ttPost(frame, { type: 'play' });
+    if (frame.__soundOk) return;
     ttPost(frame, { type: 'unMute' });
-    ttPost(frame, { type: 'changeVolume', value: 100 });
   }
 
   /* Only messages the player itself sends count: right origin, right window,
@@ -477,12 +479,18 @@
       var d = e.data;
       if (!d || d['x-tiktok-player'] !== true) return;
       if (d.type === 'onPlayerReady') { askSound(frame); return; }
-      if (d.type === 'onMute' && d.value === true) {
-        if (retried < 1) { retried++; setTimeout(function () { askSound(frame); }, 400); }
+      if (d.type === 'onMute') {
+        if (d.value === false) { frame.__soundOk = true; return; }
+        if (retried < 1 && !frame.__soundOk) {
+          retried++;
+          setTimeout(function () { askSound(frame); }, 600);
+        }
         return;
       }
       if (d.type === 'onPlayerError') {
-        frame.setAttribute('data-tt-error', String(d.value));
+        var v = d.value || {};
+        frame.setAttribute('data-tt-error',
+          String(v.errorCode || v.code || v.errorType || JSON.stringify(v)));
       }
     }
     frame.__wired = true;
