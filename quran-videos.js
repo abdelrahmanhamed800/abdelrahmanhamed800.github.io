@@ -45,27 +45,21 @@
   var BAD_KEY = 'ah-vid-bad';          /* videos that refused to play here */
   var PAGES = {};                      /* page files, shared by both bands */
 
-  /* Sound: a phone builds the player after the tap has finished, so YouTube
-     starts every clip muted there. One tap on «الصوت» is remembered for the
-     visit and then every player on the page is unmuted as it appears. */
-  var SOUND_KEY = 'ah-vid-sound';
-  var PLAYERS = [];
-  function soundWanted() { try { return sessionStorage.getItem(SOUND_KEY) === '1'; } catch (e) { return false; } }
-  function soundRemember() { try { sessionStorage.setItem(SOUND_KEY, '1'); } catch (e) {} }
 
   /* YouTube reads the user activation that exists at the moment the player is
      created and decides from it whether to start muted. A player created a
      moment before the tap is muted for good: every unMute() after that is
      ignored, silently. So the iframe is made inside the tap, by hand, with
      autoplay on and no mute anywhere; the API is only bound to it afterwards. */
-  function embedSrc(id) {
+  function embedSrc(id, auto) {
     return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
-      '?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=' +
+      '?autoplay=' + (auto === false ? '0' : '1') +
+      '&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=' +
       encodeURIComponent(location.origin);
   }
-  function makeEmbed(host, id) {
+  function makeEmbed(host, id, auto) {
     var f = document.createElement('iframe');
-    f.src = embedSrc(id);
+    f.src = embedSrc(id, auto);
     f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; ' +
       'gyroscope; picture-in-picture; web-share';
     f.allowFullscreen = true;
@@ -577,30 +571,30 @@
       head.appendChild(t);
       s.appendChild(head);
       s.appendChild(el('div', 'vid-fsplayer'));
-      if (active) startSlide(s);
+      if (active) { s.__tap = true; startSlide(s); }
       return s;
     }
 
     function startSlide(s) {
-      if (!s || s.__player || s.__built) return;
+      if (!s || s.__built) return;
+      var holder = s.querySelector('.vid-fsplayer');
+      if (!holder) return;
+      var id = s.getAttribute('data-vid');
+      if (!id) return;
+      s.__built = true;
+      holder.style.backgroundImage = "url('https://i.ytimg.com/vi/" + id + "/hqdefault.jpg')";
+      var tapped = !!s.__tap;
       if (!s.__node) {
-        var holder = s.querySelector('.vid-fsplayer');
-        if (!holder) return;
         s.__node = el('div');
         holder.appendChild(s.__node);
       }
-      var id = s.getAttribute('data-vid');
-      s.__built = true;
-      /* same rule as the card: the iframe is made inside the tap (opening the
-         run) or on the scroll that brings the slide in, and the API is bound
-         afterwards. Slides reached by scrolling have no gesture of their own,
-         so the visitor's earlier tap is what carries the sound. */
-      var ifr = makeEmbed(s.__node, id);
+      /* the slide the visitor tapped open is built inside that tap; a slide
+         reached by scrolling has no gesture, so it asks YouTube to wait for a
+         tap instead of starting a clip that plays silently */
+      if (tapped) unlockAudio();
+      var ifr = makeEmbed(s.__node, id, tapped);
       bind(ifr, s, {
-        ready: function (p) {
-          keepSound(p, s);
-          try { if (p.playVideo) p.playVideo(); } catch (err) {}
-        },
+        ready: function (p) { try { if (p.playVideo) p.playVideo(); } catch (err) {} },
         state: function (e) {
           if (e.data === 1) unmute(e.target);
         },
@@ -618,7 +612,9 @@
       }
       s.__player = null;
       s.__built = false;
-      if (s.__node) s.__node.textContent = '';
+      if (s.__node) { s.__node.textContent = ''; s.__node = null; }
+      var h = s.querySelector('.vid-fsplayer');
+      if (h) { h.textContent = ''; h.style.backgroundImage = ''; }
     }
 
     /* The player mutes itself when it is not sure a tap happened. The visitor
@@ -635,47 +631,6 @@
     function isSilent(player) {
       try { return !!(player && player.isMuted && player.isMuted()); }
       catch (err) { return false; }
-    }
-
-    /* Keep asking for sound: on ready, on every state change, and twice more a
-       moment later. When the browser still holds it muted, the visitor gets a
-       «الصوت» control; one tap on it is remembered for the visit and every
-       later clip starts with sound, so it is one tap per visit. */
-    function keepSound(player, host) {
-      unmute(player);
-      setTimeout(function () { unmute(player); }, 400);
-      /* silent check: when the unmute worked the visitor never sees anything */
-      setTimeout(function () {
-        if (unmute(player)) soundButton(player, host);
-      }, 1500);
-    }
-
-    function soundButton(player, host) {
-      if (!host) return null;
-      var b = host.querySelector('.vid-sound');
-      if (!b) {
-        b = el('button', 'vid-sound');
-        b.type = 'button';
-        b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
-          '<path d="M4 9h3l4-3v12l-4-3H4V9Zm11.5 1a3.5 3.5 0 0 1 0 4" fill="none" ' +
-          'stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-        b.appendChild(attr(el('span'), 'الصوت', 'Sound'));
-        b.addEventListener('click', function (e) {
-          e.stopPropagation();
-          e.preventDefault();
-          soundRemember();
-          for (var i = 0; i < PLAYERS.length; i++) unmute(PLAYERS[i]);
-          unmute(player);
-          try { if (player.playVideo) player.playVideo(); } catch (err) {}
-          var all = document.querySelectorAll('.vid-sound');
-          for (var j = 0; j < all.length; j++) {
-            if (all[j].parentNode) all[j].parentNode.removeChild(all[j]);
-          }
-        });
-        host.appendChild(b);
-        fillText(host);
-      }
-      return b;
     }
 
     var fullTimer = null;
@@ -733,6 +688,22 @@
       return [].slice.call(grid.querySelectorAll('.vid-item'));
     }
 
+    /* A silent audio element, unmuted, started inside the tap. If it plays,
+       the page's media was unlocked by a real gesture, and the iframe created a
+       moment later inherits that on Android. */
+    var SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+    function unlockAudio() {
+      try {
+        var a = new Audio(SILENT_WAV);
+        a.muted = false;
+        a.volume = 1;
+        var pr = a.play();
+        if (pr && pr.catch) pr.catch(function () {});
+        setTimeout(function () { try { a.pause(); } catch (e) {} }, 800);
+        return true;
+      } catch (e) { return false; }
+    }
+
     /* ---------- playing ---------- */
     function play(card) {
       var id = card.getAttribute('data-vid');
@@ -747,7 +718,6 @@
       vimg.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
       vimg.alt = ''; vimg.width = 320; vimg.height = 180;
       veil.appendChild(vimg);
-      veil.appendChild(el('span', 'vid-spin'));
       frame.appendChild(veil);
       var holder = el('div');
       holder.id = 'ytp-' + cfg.band + '-' + id;
@@ -759,56 +729,51 @@
       card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
       state.open = card;
 
-      /* The frame stays under the thumbnail until the player reports that it is
-         really playing. A video whose owner disabled embedding paints YouTube's
-         "watch it on YouTube" screen inside the frame before the API reports the
-         error; the veil means that screen is never what the visitor sees. */
       var revealed = false;
       function reveal() {
         if (revealed) return;
         revealed = true;
         if (veil.parentNode) veil.parentNode.removeChild(veil);
       }
-      /* if the browser blocks autoplay the player waits on a tap, and the visitor
-         still needs to see it, so the veil gives up after a few seconds */
-      var guard = setTimeout(reveal, 6000);
-      card.__guard = guard;
 
-      /* Made here, inside the tap, before anything else can happen. The API
-         is bound to this iframe afterwards, only to hear "it is muted" and
-         "this clip refuses to embed"; it does not create the player. */
-      var ifr = makeEmbed(holder, id);
-      bind(ifr, card, {
-        ready: function (p) {
-          keepSound(p, card);
-          try { if (p.playVideo) p.playVideo(); } catch (err) {}
-        },
-        state: function (e) {
-          if (e.data === 1 || e.data === 3) {
-            clearTimeout(guard);
-            reveal();
+      /* The card's own tap is the gesture: the player is created right here,
+         synchronously, with the sound already unlocked by the silent clip above.
+         Nothing is drawn between the tap and the iframe, because any delay
+         drops the gesture and YouTube then starts muted. */
+      function startPlayer() {
+        reveal();
+        var ifr = makeEmbed(holder, id);
+        bind(ifr, card, {
+          ready: function (p) { try { if (p.playVideo) p.playVideo(); } catch (err) {} },
+          state: function (e) {
             if (e.data === 1) unmute(e.target);
+          },
+          error: function (e) {
+            if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
+            markBad(id);
+            collapse();
+            if (card.parentNode) card.remove();
+            if (state.open === card) state.open = null;
+            if (!MOUNT.querySelector('.vid-note')) {
+              MOUNT.appendChild(attr(el('div', 'vid-note'),
+                'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
+                'That video does not play inside the page, so it was removed from the list.'));
+            }
           }
-        },
-        error: function (e) {
-          if ([2, 5, 100, 101, 150].indexOf(e.data) < 0) return;
-          clearTimeout(guard);
-          markBad(id);
-          collapse();
-          if (card.parentNode) card.remove();
-          if (state.open === card) state.open = null;
-          if (!MOUNT.querySelector('.vid-note')) {
-            MOUNT.appendChild(attr(el('div', 'vid-note'),
-              'الفيديو ده مش بيشتغل جوه الصفحة، فاتشال من القائمة.',
-              'That video does not play inside the page, so it was removed from the list.'));
-          }
-        }
-      });
+        });
+      }
+
+      unlockAudio();
+      var br = frame.getBoundingClientRect();
+      var bvis = '';
+      try { bvis = getComputedStyle(frame).visibility; } catch (err) {}
+      if (!br.width || !br.height || bvis === 'hidden') requestAnimationFrame(startPlayer);
+      else startPlayer();
     }
 
     /* Bind the API to an iframe that already exists and is already playing.
        Nothing here can unmute a player YouTube decided to mute, so it only
-       reports; the visitor's own tap on «الصوت» is what fixes that. */
+       reports what the player says. */
     function bind(ifr, host, hooks) {
       function go() {
         if (!window.YT || !window.YT.Player) return false;
@@ -820,7 +785,6 @@
               onError: function (e) { if (hooks.error) hooks.error(e); }
             }
           });
-          PLAYERS.push(p);
           return true;
         } catch (err) { return false; }
       }
