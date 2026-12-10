@@ -589,14 +589,13 @@
             }
           });
           PLAYERS.push(s.__player);
+          startNow(s.__player);
           return true;
         } catch (err) { return false; }
       }
       if (!build()) {
-        loadYT().then(function () {
-          if (!s.__node) return;
-          if (!build()) plainSlide(s, id);
-        }, function () { plainSlide(s, id); });
+        plainSlide(s, id);
+        try { loadYT().catch(function () {}); } catch (err) {}
       }
     }
 
@@ -634,6 +633,16 @@
     function isSilent(player) {
       try { return !!(player && player.isMuted && player.isMuted()); }
       catch (err) { return false; }
+    }
+
+    /* Everything that has to happen inside the tap happens here, in one
+       synchronous block: no promise, no timer and no onReady callback between
+       the gesture and playVideo(). A phone drops a call that lands one tick
+       later, silently, and the clip then stays muted for good. */
+    function startNow(p) {
+      try { if (p.unMute) p.unMute(); } catch (e) {}
+      try { if (p.setVolume) p.setVolume(100); } catch (e) {}
+      try { if (p.playVideo) p.playVideo(); } catch (e) {}
     }
 
     /* Keep asking for sound: on ready, on every state change, and twice more a
@@ -816,19 +825,20 @@
             }
           });
           PLAYERS.push(cp);
+          startNow(cp);
           return true;
         } catch (err) {
           built = false;
           return false;
         }
       }
-      /* the API is preloaded, so this runs inside the same tap that opened the
-         card: the browser counts it as the gesture that starts playback */
+      /* This runs inside the tap that opened the card. When the API is already
+         there the player is built and asked to play before this handler
+         returns. When it is not, a plain iframe made right here plays with
+         sound, which waiting for the API would lose. */
       if (!build()) {
-        loadYT().then(function () {
-          if (!document.getElementById(holder.id)) return;
-          if (!build()) plainFrame(holder, id, reveal);
-        }, function () { plainFrame(holder, id, reveal); });
+        plainFrame(holder, id, reveal);
+        try { loadYT().catch(function () {}); } catch (err) {}
       }
     }
 
