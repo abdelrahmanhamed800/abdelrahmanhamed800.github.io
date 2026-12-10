@@ -180,3 +180,67 @@ html[dir="rtl"] .tt-back svg{transform:scaleX(-1)}
   .tt-skel i{animation:none}
   .tt-item,.tt-person .av,.tt-more{transition:none}
 }
+
+/* ---------- the mixed feed ---------- */
+.tt-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tt-head .tt-back{flex:0 0 auto;align-self:flex-start;padding:6px 11px 6px 9px;font-size:11.5px}
+
+.tt-who-row{display:flex;align-items:center;gap:6px;padding:7px 8px 0;min-width:0}
+.tt-who-row .av{
+  position:relative;display:block;width:26px;height:26px;flex:0 0 auto;
+  border-radius:50%;overflow:hidden;background:var(--paper);border:1px solid var(--border-2);
+}
+.tt-who-row .av .ini{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--font-display);font-size:11px;color:var(--muted);
+}
+.tt-who-row .av img{
+  position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:cover;
+}
+.tt-who-name{
+  font-size:11px;font-weight:700;color:var(--muted);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tt-item:hover .tt-who-name{color:var(--red)}
+
+/* ---------- a clip filling the screen ---------- */
+html.tt-locked,html.tt-locked body{overflow:hidden!important}
+.tt-expand{
+  position:absolute;top:6px;inset-inline-start:6px;z-index:3;
+  display:grid;place-items:center;width:26px;height:26px;padding:0;
+  border-radius:8px;background:rgba(10,4,3,.6);color:#fff;
+  cursor:pointer;transition:background .18s ease;
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 2px 6px rgba(0,0,0,.45);
+  backdrop-filter:blur(3px);
+}
+.tt-expand:hover,.tt-expand:focus-visible{background:rgba(10,4,3,.86)}
+.tt-item.is-full{
+  position:fixed;inset:0;z-index:200;display:block;
+  background:#000;border:0;border-radius:0;box-shadow:none;
+  overflow:hidden;transform:none;
+}
+.tt-item.is-full:hover{transform:none;box-shadow:none}
+.tt-item.is-full .tt-frame{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+.tt-item.is-full .tt-who-row{
+  position:absolute;top:0;inset-inline:0;z-index:4;
+  padding:12px 56px 22px 14px;
+  background:linear-gradient(180deg,rgba(0,0,0,.66),rgba(0,0,0,0));
+}
+.tt-item.is-full .tt-who-name{color:#f3ece8}
+.tt-item.is-full .tt-title{
+  position:absolute;inset-inline:0;top:46px;z-index:4;
+  padding:0 16px;color:#f3ece8;font-size:12px;text-align:start;
+}
+.tt-item.is-full .tt-close{display:none}
+.tt-fsbtn{
+  position:absolute;z-index:5;display:grid;place-items:center;
+  width:38px;height:38px;padding:0;border:0;border-radius:50%;
+  background:rgba(22,14,12,.62);color:#fff;cursor:pointer;
+  backdrop-filter:blur(4px);
+}
+.tt-fsbtn:hover,.tt-fsbtn:focus-visible{background:rgba(22,14,12,.88)}
+.tt-fsclose{top:8px;inset-inline-end:8px}
+.tt-fsnext{inset-inline-end:6px;top:50%;transform:translateY(-50%)}
+.tt-fsprev{inset-inline-start:6px;top:50%;transform:translateY(-50%)}
+html[dir="rtl"] .tt-fsnext svg,html[dir="rtl"] .tt-fsprev svg{transform:scaleX(-1)}
