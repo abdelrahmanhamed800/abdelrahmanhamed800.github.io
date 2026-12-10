@@ -568,6 +568,9 @@
       holder.id = 'ytp-' + cfg.band + '-' + id;
       frame.appendChild(holder);
       card.appendChild(frame);
+      /* the icon on the thumbnail goes with the thumbnail, so the player gets
+         its own: once a clip is running the visitor can still fill the screen */
+      if (cfg.band === 'short') frame.appendChild(expandButton(card));
       card.appendChild(el('span', 'vid-title', escapeHtml(card.getAttribute('data-title'))));
       state.open = card;
 
