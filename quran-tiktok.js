@@ -634,6 +634,16 @@
 
   /* nothing is fetched until the tab is opened */
   var panel = document.getElementById('panel-tiktok');
+  /* A TikTok player left running in a hidden panel keeps decoding video, and
+     the player itself is heavy; switching away closes what is open. */
+  if (panel && window.MutationObserver) {
+    new MutationObserver(function () {
+      if (!panel.hidden) return;
+      if (state.full) collapse(false);
+      if (state.open) close(state.open);
+    }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
   var started = false;
   function kick() {
     if (started || !panel || panel.hidden) return;
