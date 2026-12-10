@@ -34,7 +34,11 @@
     ['mansour-al-salmi',    'منصور السالمي',       'Mansour Al Salmi',    'mn99y2'],
     ['yasser-mamdouh',      'ياسر ممدوح',          'Yasser Mamdouh',      'yasser.mamdouh.official'],
     ['ibrahim-emam',        'إبراهيم إمام (الساخر الهادف)', 'Ibrahim Emam', 'eipo0o'],
-    ['sharif-ali',          'شريف علي',            'Sharif Ali',          'shariifalii']
+    ['sharif-ali',          'شريف علي',            'Sharif Ali',          'shariifalii'],
+    ['tawheed',             'Tawheed',             'Tawheed',             'tawhe00'],
+    ['ahmad-aa',            '𝑨𝑯𝑴𝑨𝑫 | أحمد',        'Ahmad',               'aa_h7qu'],
+    ['youssef',             'يُوسُف | Youssef',     'Youssef',             'youss16ef'],
+    ['awab',                '١٤٢٢ هــ أَوَّابٌ',     'Awwab',               'mvhamedshehata']
   ];
 
   var PAGE = 24;                    /* cards added per «شوف المزيد» */
