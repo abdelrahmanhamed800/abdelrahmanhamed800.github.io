@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Refresh the TikTok clip lists for the library page.
+
+For every person below it asks yt-dlp for the person's own TikTok posts and
+writes one file per person:
+
+    tiktok/<slug>.json   {"slug","ar","en","handle","count","items":[[id,title,duration,cover],...]}
+
+    tiktok/index.json    [{"slug","ar","en","handle","count"}, ...]
+
+The first run for a person takes the whole archive (a few hundred to a few
+thousand posts, roughly a minute). Later runs take only the newest page and
+merge it into the stored list, so the job stays short and the stored list is
+the fallback if TikTok is unreachable.
+
+Needs: yt-dlp on PATH and curl_cffi (versions 0.10 through 0.16 only — yt-dlp
+rejects 0.17) for `--impersonate`. Without impersonation TikTok answers the
+post list with an empty body. Nothing else: no cookies, no login.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "tiktok")
+
+# slug, Arabic name, English name, TikTok handle (the person's own account)
+PEOPLE = [
+    ("islam-sobhi",         "إسلام صبحي",          "Islam Sobhi",         "islamsobhi.25"),
+    ("mustafa-hosny",       "مصطفى حسني",          "Mustafa Hosny",       "mustafahosnyofficial_"),
+    ("hazem-shouman",       "حازم شومان",          "Hazem Shouman",       "drhazemshoman"),
+    ("gaber-baghdadi",      "جابر بغدادي",         "Gaber Baghdadi",      "gaber_baghdadi_official"),
+    ("amr-khaled",          "عمرو خالد",           "Amr Khaled",          "dr.amrkhaled"),
+    ("abdullah-rushdy",     "عبد الله رشدي",       "Abdullah Rushdy",     "abdullahrushdy"),
+    ("mahmoud-alhasanat",   "محمود الحسنات",       "Mahmoud Al Hasanat",  "mahmoudalhasanat"),
+    ("waleed-ismail",       "وليد إسماعيل",        "Waleed Ismail",       "w.ismail.1975"),
+    ("ahmed-elazab",        "أحمد العزب",          "Ahmed Elazab",        "ahalazab"),
+    ("amir-mounir",         "أمير منير",           "Amir Mounir",         "amirmounirofficial"),
+    ("mohamed-abu-rayhana", "محمد أبو ريحانة",     "Mohamed Abu Rayhana", "muhammadaboraihana"),
+    ("mohamed-elghaleez",   "محمد الغليظ",         "Mohamed Elghaleez",   "moh_elghaleez"),
+]
+
+NEW_PAGE = 40          # posts taken by an ordinary run
+TIMEOUT = 900          # seconds per person
+KEEP = 5000            # stored posts per person, newest first
+
+
+def cover_of(entry):
+    """The post's cover image, signed CDN URL (expires in about two days)."""
+    thumbs = entry.get("thumbnails") or []
+    for want in ("originCover", "cover"):
+        for t in thumbs:
+            if t.get("id") == want and t.get("url"):
+                return t["url"]
+    for t in reversed(thumbs):
+        if t.get("url"):
+            return t["url"]
+    return ""
+
+
+def row_of(entry):
+    title = (entry.get("title") or entry.get("description") or "").strip()
+    title = re.sub(r"\s+", " ", title)
+    dur = entry.get("duration")
+    dur = int(round(dur)) if isinstance(dur, (int, float)) else 0
+    return [str(entry.get("id") or ""), title, dur, cover_of(entry)]
+
+
+def pull(handle, limit):
+    """Ask yt-dlp for a handle's posts, newest first. Returns rows, newest first."""
+    cmd = [
+        "yt-dlp", "--impersonate", "chrome",
+        "--flat-playlist", "--dump-json", "--ignore-errors", "--no-warnings",
+        "--socket-timeout", "30", "--retries", "3",
+    ]
+    if limit:
+        cmd += ["--playlist-end", str(limit)]
+    cmd.append("https://www.tiktok.com/@" + handle)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
+    rows, seen = [], set()
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        row = row_of(entry)
+        if not row[0] or row[0] in seen:
+            continue
+        seen.add(row[0])
+        rows.append(row)
+    if not rows:
+        tail = (proc.stderr or "").strip().splitlines()[-3:]
+        raise RuntimeError("no posts returned (%s)" % (" | ".join(tail) or "no output"))
+    return rows
+
+
+def load(slug):
+    path = os.path.join(OUT, slug + ".json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        items = data.get("items") or []
+        return [r for r in items if isinstance(r, list) and r and r[0]]
+    except (OSError, ValueError):
+        return []
+
+
+def save(slug, ar, en, handle, rows):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, slug + ".json")
+    payload = {
+        "slug": slug, "ar": ar, "en": en, "handle": handle,
+        "count": len(rows), "items": rows[:KEEP],
+    }
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+    return len(payload["items"])
+
+
+def merge(fresh, stored):
+    """Newest first from the pull, then anything stored that the pull missed."""
+    have = set(r[0] for r in fresh)
+    return fresh + [r for r in stored if r[0] not in have]
+
+
+def main():
+    full = "--full" in sys.argv
+    index, failures = [], []
+    for i, (slug, ar, en, handle) in enumerate(PEOPLE, 1):
+        stored = load(slug)
+        limit = 0 if (full or not stored) else NEW_PAGE
+        try:
+            fresh = pull(handle, limit)
+            rows = merge(fresh, stored)
+            count = save(slug, ar, en, handle, rows)
+            print("[%d/%d] %-22s %-28s fresh=%-5d total=%d" % (
+                i, len(PEOPLE), slug, handle, len(fresh), count))
+        except Exception as exc:                                  # noqa: BLE001
+            failures.append(slug)
+            count = len(stored)
+            print("[%d/%d] %-22s %-28s FAILED: %s (kept %d stored)" % (
+                i, len(PEOPLE), slug, handle, exc, count))
+        index.append({"slug": slug, "ar": ar, "en": en, "handle": handle, "count": count})
+        time.sleep(2)
+
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
+    print("people=%d failures=%d" % (len(PEOPLE), len(failures)))
+    if failures:
+        print("failed: " + ", ".join(failures))
+    # a single person failing must not fail the refresh job
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
