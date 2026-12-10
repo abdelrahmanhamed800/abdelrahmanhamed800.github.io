@@ -1299,6 +1299,15 @@ html[data-theme="dark"] .pv-tools .i-moon{display:none}
   addEventListener('hashchange', function () { show(current(), true); });
 })();
 </script>
+<script>
+/* The install box and the site worker, same rule as the home page: only when this
+   page is served from the live site root, never from a preview copy. */
+if (location.pathname === '/' || location.pathname === '/quran.html') {
+  var pwq = document.createElement('script');
+  pwq.src = '/pwa.js'; pwq.defer = true;
+  document.head.appendChild(pwq);
+}
+</script>
 </body>
 
 </html>
