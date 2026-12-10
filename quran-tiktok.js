@@ -1,17 +1,20 @@
 /* «تيك توك» — the third tab of the library page.
-   Photo + name for each person whose TikTok is his own account; tap a person
-   to see his clips, tap a clip to play it inside the page with TikTok's own
-   player. The clip lists are built by tools/refresh_tiktok.py and stored at
-   /tiktok/<slug>.json, so nothing here calls TikTok itself.
-   If a list cannot be loaded the person still works: the panel falls back to
-   the link to his profile on TikTok. */
+   It opens on one mixed feed: the newest clips across every person in the list,
+   newest first, each card carrying its cover, length, caption and the person it
+   belongs to. «شوف المزيد» pages deeper into the same feed. «كل الشيوخ» opens
+   the photo + name grid, and a tap there shows one person's clips.
+   Clips play inside the page with TikTok's own player.
+
+   Nothing is fetched until the tab is opened, and then only one file
+   (/tiktok/feed.json). A person's own list (/tiktok/<slug>.json) is fetched
+   only when that person is opened. Both are written by tools/refresh_tiktok.py. */
 (function () {
   'use strict';
 
   var MOUNT = document.getElementById('tiktok-mount');
   if (!MOUNT) return;
 
-  /* slug, Arabic name, English name, TikTok handle (his own account only) */
+  /* slug, Arabic name, English name, TikTok handle (each person's own account) */
   var PEOPLE = [
     ['islam-sobhi',         'إسلام صبحي',          'Islam Sobhi',         'islamsobhi.25'],
     ['mustafa-hosny',       'مصطفى حسني',          'Mustafa Hosny',       'mustafahosnyofficial_'],
@@ -30,11 +33,18 @@
     ['alaa-hamed',          'علاء حامد',           'Alaa Hamed',          'alaa.hamed034'],
     ['mansour-al-salmi',    'منصور السالمي',       'Mansour Al Salmi',    'mn99y2'],
     ['yasser-mamdouh',      'ياسر ممدوح',          'Yasser Mamdouh',      'yasser.mamdouh.official'],
-    ['ibrahim-emam',        'إبراهيم إمام (الساخر الهادف)', 'Ibrahim Emam', 'eipo0o']
+    ['ibrahim-emam',        'إبراهيم إمام (الساخر الهادف)', 'Ibrahim Emam', 'eipo0o'],
+    ['sharif-ali',          'شريف علي',            'Sharif Ali',          'shariifalii']
   ];
 
-  var PAGE = 24;                       /* clips added per «شوف المزيد» */
-  var state = { slug: null, who: null, items: [], shown: 0, open: null, cache: {} };
+  var PAGE = 24;                    /* cards added per «شوف المزيد» */
+  var state = {
+    view: 'feed',                   /* feed | people | person */
+    feed: null,                     /* loaded feed rows */
+    feedShown: 0,
+    items: [], shown: 0,
+    slug: null, who: null, open: null, full: null, cache: {}
+  };
 
   function lang() { return document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'ar'; }
   function arNum(n) {
@@ -53,7 +63,24 @@
     n.textContent = lang() === 'en' ? en : ar;
     return n;
   }
-  function profileUrl(handle) { return 'https://www.tiktok.com/@' + handle; }
+  function person(slug) {
+    for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i][0] === slug) return PEOPLE[i];
+    return null;
+  }
+  function avatar(slug, size) {
+    var p = person(slug);
+    var av = el('span', 'av');
+    var img = el('img');
+    img.src = '/img/people/' + slug + '.jpg';
+    img.alt = p ? p[1] : '';
+    img.width = size; img.height = size;
+    img.loading = 'lazy'; img.decoding = 'async';
+    var ini = el('span', 'ini', p ? p[1].charAt(0) : '');
+    av.appendChild(ini); av.appendChild(img);
+    img.addEventListener('load', function () { if (ini.parentNode) ini.remove(); });
+    img.addEventListener('error', function () { img.remove(); });
+    return av;
+  }
   function dur(sec) {
     if (!sec) return '';
     sec = Math.round(sec);
@@ -61,35 +88,156 @@
     if (m >= 60) return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2) + ':' + ('0' + s).slice(-2);
     return m + ':' + ('0' + s).slice(-2);
   }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function head(titleAr, titleEn, hintAr, hintEn) {
+    var h = el('div', 'tt-head');
+    var box = el('div', 'tt-headtext');
+    box.appendChild(attr(el('h2'), titleAr, titleEn));
+    if (hintAr) box.appendChild(attr(el('span'), hintAr, hintEn));
+    h.appendChild(box);
+    return h;
+  }
+  function backButton(ar, en, onclick) {
+    var b = el('button', 'tt-back');
+    b.type = 'button';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" ' +
+      'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    b.appendChild(attr(el('span'), ar, en));
+    b.addEventListener('click', onclick);
+    return b;
+  }
+  function countLine(n) {
+    var p = el('p', 'tt-count');
+    p.setAttribute('data-ar', arNum(n) + ' مقطع');
+    p.setAttribute('data-en', n + (n === 1 ? ' clip' : ' clips'));
+    p.textContent = p.getAttribute('data-' + lang());
+    return p;
+  }
 
-  /* ---------- the list of people ---------- */
-  function renderPeople() {
+  /* ---------- the mixed feed ---------- */
+  function renderFeed() {
+    state.view = 'feed'; state.slug = null; state.who = null; state.open = null;
     MOUNT.textContent = '';
-    state.slug = null; state.who = null; state.open = null;
 
-    var head = el('div', 'tt-head');
-    head.appendChild(attr(el('h2'), 'تيك توك', 'TikTok'));
-    head.appendChild(attr(el('span'),
-      'اضغط على الاسم تشوف مقاطعه، وتشغّلها هنا',
-      'Tap a name to see their clips and play them here'));
-    MOUNT.appendChild(head);
+    var h = head('أحدث المقاطع', 'Latest clips',
+      'مقاطع الشيوخ كلها مع بعض، الأحدث الأول', 'Everyone\'s clips together, newest first');
+    var all = el('button', 'tt-back tt-all');
+    all.type = 'button';
+    all.appendChild(attr(el('span'), 'كل الشيوخ', 'All sheikhs'));
+    all.addEventListener('click', function () { renderPeople(); });
+    h.appendChild(all);
+    MOUNT.appendChild(h);
+
+    if (!state.feed) {
+      MOUNT.appendChild(el('div', 'tt-skel', '<i></i><i></i><i></i><i></i>'));
+      fillText();
+      loadFeed();
+      return;
+    }
+
+    MOUNT.appendChild(countLine(state.feed.length));
+    var grid = el('div', 'tt-grid');
+    var host = el('div', 'tt-host');
+    host.appendChild(grid);
+    MOUNT.appendChild(host);
+    state.feedShown = 0;
+    moreFeed(grid, host);
+    fillText();
+  }
+
+  function loadFeed() {
+    var req = new XMLHttpRequest();
+    req.open('GET', '/tiktok/feed.json', true);
+    req.onreadystatechange = function () {
+      if (req.readyState !== 4) return;
+      var data = null;
+      if (req.status >= 200 && req.status < 300) {
+        try { data = JSON.parse(req.responseText); } catch (e) { data = null; }
+      }
+      if (data && data.items && data.items.length) {
+        state.feed = data.items;
+        renderFeed();
+      } else {
+        /* no feed yet: the grid still works, each person opens on TikTok */
+        state.feed = [];
+        renderPeople(true);
+      }
+    };
+    req.send();
+  }
+
+  function moreFeed(grid, host) {
+    var from = state.feedShown;
+    var to = Math.min(from + PAGE, state.feed.length);
+    for (var i = from; i < to; i++) grid.appendChild(feedCard(state.feed[i]));
+    state.feedShown = to;
+    var old = host.querySelector('.tt-more');
+    if (old) old.parentNode.removeChild(old);
+    if (state.feedShown < state.feed.length) {
+      var b = el('button', 'tt-more');
+      b.type = 'button';
+      b.appendChild(attr(el('span'), 'شوف المزيد', 'See more'));
+      b.addEventListener('click', function () { moreFeed(grid, host); });
+      host.appendChild(b);
+      fillText();
+    } else if (state.feed.length) {
+      var tail = el('div', 'tt-note');
+      var go = el('a', '', '');
+      go.href = '#';
+      attr(go, 'شوف مقاطع كل شيخ على حدة', 'See one sheikh\'s clips at a time');
+      go.addEventListener('click', function (e) { e.preventDefault(); renderPeople(); });
+      tail.appendChild(go);
+      host.appendChild(tail);
+      fillText();
+    }
+  }
+
+  /* one card of the mixed feed: [id, title, duration, cover, slug] */
+  function feedCard(row) {
+    var p = person(row[4]);
+    var card = clipCard([row[0], row[1], row[2], row[3]]);
+    card.classList.add('tt-feeditem');
+    var top = el('span', 'tt-who-row');
+    top.appendChild(avatar(row[4], 26));
+    top.appendChild(attr(el('span', 'tt-who-name'), p ? p[1] : '', p ? p[2] : ''));
+    card.insertBefore(top, card.firstChild);
+    return card;
+  }
+
+  /* ---------- the grid of people ---------- */
+  function renderPeople(noFeed) {
+    state.view = 'people'; state.slug = null; state.who = null; state.open = null;
+    MOUNT.textContent = '';
+
+    var h = head('تيك توك', 'TikTok', 'اضغط على الاسم تشوف مقاطعه', 'Tap a name to see their clips');
+    if (!noFeed && state.feed && state.feed.length) {
+      var back = el('button', 'tt-back');
+      back.type = 'button';
+      back.appendChild(attr(el('span'), 'أحدث المقاطع', 'Latest clips'));
+      back.addEventListener('click', renderFeed);
+      h.appendChild(back);
+    }
+    MOUNT.appendChild(h);
+
+    if (noFeed) {
+      var note = el('div', 'tt-note');
+      note.appendChild(attr(el('span'),
+        'قائمة المقاطع مش متاحة دلوقتي. اضغط على أي اسم تشوف مقاطعه على تيك توك.',
+        'The clip list is unavailable right now. Tap a name to see their clips on TikTok.'));
+      MOUNT.appendChild(note);
+    }
 
     var grid = el('div', 'tt-people');
     PEOPLE.forEach(function (p) {
       var b = el('button', 'tt-person');
       b.type = 'button';
-      var av = el('span', 'av');
-      var img = el('img');
-      img.src = '/img/people/' + p[0] + '.jpg';
-      img.alt = p[1];
-      img.width = 64; img.height = 64;
-      img.loading = 'lazy'; img.decoding = 'async';
-      /* the letter is only a fallback for a missing photo, and it never sits
-         over a face: the photo covers it */
-      var ini = el('span', 'ini', p[1].charAt(0));
-      av.appendChild(ini); av.appendChild(img);
-      img.addEventListener('load', function () { if (ini.parentNode) ini.remove(); });
-      img.addEventListener('error', function () { img.remove(); });
+      var av = avatar(p[0], 64);
+      av.className = 'av';
       b.appendChild(av);
       b.appendChild(attr(el('span', 'nm'), p[1], p[2]));
       b.addEventListener('click', function () { openPerson(p); });
@@ -101,38 +249,24 @@
 
   /* ---------- one person ---------- */
   function openPerson(p) {
-    state.slug = p[0]; state.who = p; state.shown = 0; state.open = null;
+    state.view = 'person'; state.slug = p[0]; state.who = p; state.shown = 0; state.open = null;
     MOUNT.textContent = '';
 
-    var back = el('button', 'tt-back');
-    back.type = 'button';
-    back.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" ' +
-      'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ' +
-      'aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-    back.appendChild(attr(el('span'), 'كل الأسماء', 'All names'));
-    back.addEventListener('click', renderPeople);
-    MOUNT.appendChild(back);
+    MOUNT.appendChild(backButton('كل الشيوخ', 'All sheikhs', function () { renderPeople(); }));
 
     var who = el('div', 'tt-who');
-    var im = el('img');
-    im.src = '/img/people/' + p[0] + '.jpg';
-    im.alt = p[1]; im.width = 52; im.height = 52;
-    im.loading = 'lazy'; im.decoding = 'async';
-    im.addEventListener('error', function () { im.remove(); });
+    who.appendChild(avatar(p[0], 52));
     var t = el('div', 't');
     t.appendChild(attr(el('h3'), p[1], p[2]));
-    var sub = attr(el('p'), 'حسابه الرسمي على تيك توك', 'His own TikTok account');
-    t.appendChild(sub);
-    who.appendChild(im); who.appendChild(t);
+    t.appendChild(attr(el('p'), 'حسابه الرسمي على تيك توك', 'His own TikTok account'));
+    who.appendChild(t);
     MOUNT.appendChild(who);
 
     var open = el('a', 'tt-profile');
-    open.href = profileUrl(p[3]);
+    open.href = 'https://www.tiktok.com/@' + p[3];
     open.target = '_blank';
     open.rel = 'noopener';
-    open.appendChild(attr(el('span'),
-      'افتح حسابه على تيك توك',
-      'Open the account on TikTok'));
+    open.appendChild(attr(el('span'), 'افتح حسابه على تيك توك', 'Open the account on TikTok'));
     open.appendChild(el('span', 'tt-arrow', '\u2197'));
     MOUNT.appendChild(open);
 
@@ -142,9 +276,8 @@
     if (state.cache[p[0]]) { state.items = state.cache[p[0]]; drawClips(host); return; }
 
     host.appendChild(el('div', 'tt-skel', '<i></i><i></i><i></i><i></i>'));
-    var url = '/tiktok/' + p[0] + '.json';
     var req = new XMLHttpRequest();
-    req.open('GET', url, true);
+    req.open('GET', '/tiktok/' + p[0] + '.json', true);
     req.onreadystatechange = function () {
       if (req.readyState !== 4 || state.slug !== p[0]) return;
       var items = null;
@@ -172,18 +305,14 @@
   function drawClips(host) {
     var grid = el('div', 'tt-grid');
     host.textContent = '';
+    host.appendChild(countLine(state.items.length));
     host.appendChild(grid);
     state.shown = 0;
-    more(grid, host);
-    var cnt = el('p', 'tt-count');
-    cnt.setAttribute('data-ar', arNum(state.items.length) + ' مقطع');
-    cnt.setAttribute('data-en', state.items.length + (state.items.length === 1 ? ' clip' : ' clips'));
-    cnt.textContent = cnt.getAttribute('data-' + lang());
-    host.insertBefore(cnt, grid);
+    moreClips(grid, host);
     fillText();
   }
 
-  function more(grid, host) {
+  function moreClips(grid, host) {
     var from = state.shown;
     var to = Math.min(from + PAGE, state.items.length);
     for (var i = from; i < to; i++) grid.appendChild(clipCard(state.items[i]));
@@ -194,7 +323,7 @@
       var b = el('button', 'tt-more');
       b.type = 'button';
       b.appendChild(attr(el('span'), 'شوف المزيد', 'See more'));
-      b.addEventListener('click', function () { more(grid, host); });
+      b.addEventListener('click', function () { moreClips(grid, host); });
       host.appendChild(b);
       fillText();
     }
@@ -203,9 +332,12 @@
   /* one clip: [id, title, duration, cover] */
   function clipCard(row) {
     var id = row[0], title = row[1] || '', secs = row[2] || 0, cover = row[3] || '';
-    var card = el('button', 'tt-item');
-    card.type = 'button';
+    var card = el('div', 'tt-item');
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
     card.__id = id;
+    card.__title = title;
+    card.__cover = cover;
     var thumb = el('span', 'tt-thumb');
     if (cover) {
       var img = el('img');
@@ -220,9 +352,19 @@
     if (secs) thumb.appendChild(el('span', 'tt-dur', dur(secs)));
     thumb.appendChild(el('span', 'tt-play', '<svg viewBox="0 0 24 24" width="16" height="16" ' +
       'aria-hidden="true"><path d="M8.4 5.2v13.6L19 12 8.4 5.2Z" fill="currentColor"/></svg>'));
+    thumb.appendChild(expandButton(card, id, title, cover));
     card.appendChild(thumb);
     if (title) card.appendChild(el('span', 'tt-title', esc(title)));
-    card.addEventListener('click', function () { play(card, id, title, cover); });
+    card.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.tt-expand,.tt-fsbtn')) return;
+      play(card, id, title, cover);
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        play(card, id, title, cover);
+      }
+    });
     return card;
   }
 
@@ -233,8 +375,13 @@
     card.classList.add('is-open');
     var frame = el('span', 'tt-frame');
     var veil = el('span', 'tt-veil');
-    if (cover) veil.appendChild(el('img', '', ''));
-    if (veil.firstChild) veil.firstChild.src = cover;
+    if (cover) {
+      var vimg = el('img');
+      vimg.src = cover;
+      vimg.alt = '';
+      vimg.referrerPolicy = 'no-referrer';
+      veil.appendChild(vimg);
+    }
     veil.appendChild(el('span', 'tt-spin'));
     var iframe = document.createElement('iframe');
     iframe.src = 'https://www.tiktok.com/player/v1/' + id +
@@ -245,7 +392,6 @@
     iframe.title = title || 'TikTok';
     iframe.loading = 'lazy';
     iframe.addEventListener('load', function () {
-      /* the player answers with its own UI; drop the veil shortly after */
       setTimeout(function () { if (veil.parentNode) veil.remove(); }, 350);
     });
     frame.appendChild(iframe);
@@ -253,7 +399,7 @@
     var x = el('span', 'tt-close', '\u00d7');
     x.setAttribute('role', 'button');
     x.setAttribute('tabindex', '0');
-    x.setAttribute('aria-label', lang() === 'en' ? 'Close' : '\u0627\u0642\u0641\u0644');
+    x.setAttribute('aria-label', lang() === 'en' ? 'Close' : 'اقفل');
     x.addEventListener('click', function (e) { e.stopPropagation(); close(card); });
     x.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(card); }
@@ -261,31 +407,108 @@
     frame.appendChild(x);
     var thumb = card.querySelector('.tt-thumb');
     if (thumb) thumb.parentNode.replaceChild(frame, thumb);
+    /* if the player never answers, drop the veil anyway: the close button stays */
     setTimeout(function () { if (veil.parentNode) veil.remove(); }, 4000);
+  }
+
+  /* ---------- the clip filling the screen ---------- */
+  function expandButton(card, id, title, cover) {
+    var b = el('button', 'tt-expand',
+      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">' +
+      '<path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5" fill="none" ' +
+      'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" ' +
+      'stroke-linejoin="round"/></svg>');
+    b.type = 'button';
+    b.setAttribute('data-ar-label', 'ملء الشاشة');
+    b.setAttribute('data-en-label', 'Full screen');
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      expand(card, id, title, cover);
+    });
+    return b;
+  }
+
+  /* the card itself becomes the screen, so the player keeps running */
+  function expand(card, id, title, cover) {
+    if (state.full === card) return;
+    if (state.full) collapse(state.full);
+    if (!card.classList.contains('is-open')) play(card, id, title, cover);
+    card.classList.add('is-full');
+    state.full = card;
+    document.documentElement.classList.add('tt-locked');
+    card.appendChild(fsButton(card, 'close'));
+    var list = siblings(card);
+    var at = list.indexOf(card);
+    if (at > 0) card.appendChild(fsButton(card, 'prev', list[at - 1]));
+    if (at > -1 && at < list.length - 1) card.appendChild(fsButton(card, 'next', list[at + 1]));
+    fillText();
+  }
+
+  function collapse(card) {
+    if (!card) return;
+    card.classList.remove('is-full');
+    var btns = card.querySelectorAll('.tt-fsbtn');
+    for (var i = 0; i < btns.length; i++) btns[i].remove();
+    if (state.full === card) state.full = null;
+    if (!document.querySelector('.tt-item.is-full')) {
+      document.documentElement.classList.remove('tt-locked');
+    }
+  }
+
+  function siblings(card) {
+    var grid = card.parentNode;
+    if (!grid) return [card];
+    return [].slice.call(grid.querySelectorAll('.tt-item'));
+  }
+
+  function fsButton(card, kind, target) {
+    var icons = {
+      close: '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
+             'stroke-width="2.2" stroke-linecap="round"/>',
+      next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" ' +
+            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+      prev: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" ' +
+            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    };
+    var size = kind === 'close' ? 18 : 22;
+    var b = el('button', 'tt-fsbtn tt-fs' + kind,
+      '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
+      '" aria-hidden="true">' + icons[kind] + '</svg>');
+    b.type = 'button';
+    var ar = kind === 'close' ? 'رجوع' : (kind === 'next' ? 'المقطع اللي بعده' : 'المقطع اللي قبله');
+    var en = kind === 'close' ? 'Back' : (kind === 'next' ? 'Next clip' : 'Previous clip');
+    b.setAttribute('data-ar-label', ar);
+    b.setAttribute('data-en-label', en);
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (kind === 'close') collapse(card);
+      else expand(target, target.__id, target.__title || '', target.__cover || '');
+    });
+    return b;
   }
 
   function close(card) {
     if (!card) return;
+    collapse(card);
     var frame = card.querySelector('.tt-frame');
     if (frame) {
-      var thumb = el('span', 'tt-thumb');
-      /* rebuild the thumb from the row we still hold */
-      var row = state.items.filter(function (r) { return card.__id === r[0]; })[0];
-      if (row) {
-        var fresh = clipCard(row);
-        var freshThumb = fresh.querySelector('.tt-thumb');
-        if (freshThumb) frame.parentNode.replaceChild(freshThumb, frame);
+      var rows = (state.view === 'feed' ? state.feed : state.items) || [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i][0] === card.__id) {
+          var fresh = clipCard(rows[i]);
+          var freshThumb = fresh.querySelector('.tt-thumb');
+          if (freshThumb) frame.parentNode.replaceChild(freshThumb, frame);
+          break;
+        }
       }
     }
     card.classList.remove('is-open');
     if (state.open === card) state.open = null;
   }
 
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-    });
-  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.full) collapse(state.full);
+  });
 
   /* the page fills [data-ar] once at load, before this panel is built, and
      again on a language switch: fill our own labels here and after a switch */
@@ -300,22 +523,34 @@
   var prevLang = window.__pvLang;
   window.__pvLang = function () {
     if (typeof prevLang === 'function') prevLang();
-    if (state.slug && state.who) {
-      var who = state.who;
-      openPerson(who);
-    } else {
-      renderPeople();
-    }
+    if (state.view === 'person' && state.who) openPerson(state.who);
+    else if (state.view === 'people') renderPeople(!state.feed || !state.feed.length);
+    else renderFeed();
     fillText();
   };
 
-  renderPeople();
-  fillText();
-
-  /* the tab and the panel ship hidden; they appear only when there is at
-     least one person with a confirmed account */
+  /* the tab and the panel ship hidden; they appear only when there is at least
+     one person with a confirmed account */
   var tab = document.getElementById('tab-tiktok');
   if (tab && PEOPLE.length) tab.hidden = false;
   var section = document.getElementById('tiktok');
   if (section) section.hidden = false;
+
+  /* nothing is fetched until the tab is opened */
+  var panel = document.getElementById('panel-tiktok');
+  var started = false;
+  function kick() {
+    if (started || !panel || panel.hidden) return;
+    started = true;
+    renderFeed();
+  }
+  if (panel) {
+    if (panel.hidden) {
+      if (window.MutationObserver) {
+        new MutationObserver(kick).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+      }
+    } else {
+      kick();
+    }
+  }
 })();
