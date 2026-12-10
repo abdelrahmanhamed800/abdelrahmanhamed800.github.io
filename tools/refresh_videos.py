@@ -8,7 +8,7 @@ batch of videos so the page can load a person's list in pages.
 Nothing here ever empties a person's list: if a channel cannot be read, the
 files already committed are left exactly as they are.
 """
-import json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
+import calendar, datetime, json, os, re, shutil, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +22,7 @@ FEED = 1200             # clips in each mixed feed the tabs open on
 RUN = 3                 # most clips in a row from one person in a feed
 MIN_SECONDS = 15 * 60   # the line between the two tabs: lectures 15 minutes and
                         # up, reels below it. Both are stored; the page splits them
+DATE_PER_RUN = 10      # older clips to date from their own page each run
 CHECKS_PER_RUN = 40 # newest unchecked videos verified per person per run
 EMB_SCHEMA = 3      # bump when the embed check changes meaning: stored 0s from an
                     # older check are re-asked instead of trusted
@@ -177,6 +178,54 @@ def channel_page(channel_id):
 
 
 SHORTS_PARAMS = "EgZzaG9ydHPyBgUKA5oBAA%3D%3D"
+FEED_TAIL = 300     # undated clips kept after the dated part of a feed
+
+
+def rss_dates(channel_id):
+    """Exact publish dates for the newest uploads: {video_id: unix time}.
+
+    The channel's own Atom feed is the only listing that gives a real date, and
+    it carries Shorts too, which the Shorts tab itself never dates.
+    """
+    url = "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel_id
+    try:
+        with urllib.request.urlopen(
+                urllib.request.Request(url, headers={"User-Agent": UA}), timeout=30) as r:
+            xml = r.read().decode("utf-8", "replace")
+    except Exception:
+        return {}
+    ids = re.findall(r"<yt:videoId>([^<]+)</yt:videoId>", xml)
+    when = re.findall(r"<published>([^<]+)</published>", xml)
+    out = {}
+    for vid, stamp in zip(ids, when):
+        try:
+            out[vid] = int(calendar.timegm(time.strptime(stamp[:19], "%Y-%m-%dT%H:%M:%S")))
+        except Exception:
+            continue
+    return out
+
+
+def short_date(vid):
+    """Exact publish time of one clip, read from its own page.
+
+    The Shorts tab carries no date at all, so a Short older than the channel
+    feed (15 newest) can only be dated by opening it.
+    """
+    url = "https://www.youtube.com/shorts/%s?hl=ar&gl=EG" % vid
+    req = urllib.request.Request(url, headers={"User-Agent": UA,
+                                              "Accept-Language": "ar,en;q=0.8"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            html = resp.read().decode("utf-8", "replace")
+    except Exception:
+        return 0
+    m = re.search(r'"publishDate":"([^"]+)"', html) or re.search(r'"uploadDate":"([^"]+)"', html)
+    if not m:
+        return 0
+    try:
+        return int(datetime.datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    except Exception:
+        return 0
 
 
 def shorts_page(channel_id):
@@ -380,16 +429,39 @@ def write_person(slug, ar, en, channel_id):
     save_portrait(slug, avatar or old["avatar"])
 
     now = int(time.time())
+    exact = rss_dates(channel_id)
     rows = []
     for vid, title, dur, when in vids:
-        ts = old["ts"].get(vid)
+        ts = old["ts"].get(vid) or exact.get(vid)
         if not ts:
             age = age_seconds(when)
             # first sighting: the listing's own "قبل ..." text, turned into a time.
             # Coarse for old videos, exact enough to order the newest ones.
             ts = now - age if age is not None else 0
-        emb = known.get(vid)
-        rows.append([vid, title, dur, (1 if emb else 0) if emb is not None else None, ts])
+        rows.append([vid, title, dur, None, ts])
+
+    # What is still undated is the older Shorts: the Shorts tab has no date field
+    # and the channel feed only reaches back 15 uploads. Ask each clip's own page,
+    # newest first, a few per run so the backlog shrinks without a long run.
+    undated = [r for r in rows if not r[4]][:DATE_PER_RUN]
+    if undated:
+        got = misses = 0
+        for r in undated:
+            d = short_date(r[0])
+            if d:
+                r[4] = d
+                got += 1
+                misses = 0
+            else:
+                misses += 1
+                if misses >= 2:
+                    break
+        if got:
+            print(f"  . {slug}: dated {got} older clip(s) from their own page")
+
+    for r in rows:
+        emb = known.get(r[0])
+        r[3] = (1 if emb else 0) if emb is not None else None
 
     rows.sort(key=lambda r: r[4] or 0, reverse=True)   # newest first, both tabs
 
@@ -466,11 +538,13 @@ def build_feeds():
     """One mixed list per band: everyone together, newest first.
 
     The two YouTube tabs open on these, so the page fetches one small file
-    instead of nineteen. Same shape as the TikTok feed.
+    instead of nineteen. Dated clips come first, strictly newest first; clips
+    YouTube gives no date for (a Short older than the channel feed reaches) are
+    kept in their own tail and the page says so above them.
     """
     stored = [(slug, load_rows(slug)) for slug, _, _, _ in PEOPLE]
     for band, want in (("long", True), ("short", False)):
-        merged = []
+        dated, undated = [], []
         for slug, rows in stored:
             for r in rows:
                 if len(r) < 4 or not r[0]:
@@ -480,28 +554,37 @@ def build_feeds():
                 if r[3] == 0:            # its owner does not allow embedding
                     continue
                 ts = r[4] if len(r) > 4 and isinstance(r[4], int) else 0
-                merged.append((ts, slug, r))
-        merged.sort(key=lambda t: (t[0], t[1]), reverse=True)
-        total = len(merged)
-        items, last, streak = [], None, 0
-        while merged and len(items) < FEED:
-            pick = 0
-            if streak >= RUN:
-                for j, item in enumerate(merged):
-                    if item[1] != last:
-                        pick = j
-                        break
-            ts, slug, row = merged.pop(pick)
-            streak = streak + 1 if slug == last else 1
-            last = slug
-            items.append([row[0], row[1], row[2], slug])
+                (dated if ts > 0 else undated).append((ts, slug, r))
+        dated.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        total = len(dated) + len(undated)
+        items = mix(dated, FEED) + mix(undated, FEED_TAIL)
         path = os.path.join(OUT, "feed-" + band + ".json")
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"count": len(items), "total": total, "items": items}, f,
+            json.dump({"count": len(items), "total": total,
+                       "dated": min(len(dated), FEED), "items": items}, f,
                       ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp, path)
-        print(f"feed-{band}: {len(items)} clips of {total} ({'15 min and up' if want else 'under 15 min'})")
+        print(f"feed-{band}: {min(len(dated), FEED)} dated + "
+              f"{len(items) - min(len(dated), FEED)} undated of {total} total")
+
+
+def mix(pool, cap):
+    """Newest first, but never more than RUN in a row from one person."""
+    items, last, streak = [], None, 0
+    pool = list(pool)
+    while pool and len(items) < cap:
+        pick = 0
+        if streak >= RUN:
+            for j, item in enumerate(pool):
+                if item[1] != last:
+                    pick = j
+                    break
+        ts, slug, row = pool.pop(pick)
+        streak = streak + 1 if slug == last else 1
+        last = slug
+        items.append([row[0], row[1], row[2], slug])
+    return items
 
 
 def main():
