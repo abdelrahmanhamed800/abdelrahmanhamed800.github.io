@@ -4,7 +4,7 @@
    Quran audio lives on other hosts and stays untouched UNLESS the visitor downloaded it
    from the Quran page: those surahs sit in their own cache (AUDIO) and are served
    cache-first with byte ranges, so they play with no connection. */
-var CACHE = 'ah-site-v16';
+var CACHE = 'ah-site-v17';
 var AUDIO = 'ah-quran-audio-v1';
 var SHELL = ['/pwa.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
