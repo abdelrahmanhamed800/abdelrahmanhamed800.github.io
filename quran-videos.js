@@ -620,10 +620,17 @@
     /* The player mutes itself when it is not sure a tap happened. The visitor
        asked for sound on the first clip, so ask for it back as soon as the
        player answers. */
+    /* Ask for the sound once, and only while the player is actually muted or
+       quiet. Sending unMute and setVolume on every return to playing made the
+       audio dip each time the clip resumed, so this now does nothing once the
+       player already has its sound. */
     function unmute(player) {
       try {
-        if (player.unMute) player.unMute();
-        if (player.setVolume) player.setVolume(100);
+        if (player.isMuted && !player.isMuted()) {
+          if (!(player.getVolume && player.getVolume() < 100)) return isSilent(player);
+        }
+        if (player.isMuted && player.isMuted() && player.unMute) player.unMute();
+        if (player.getVolume && player.getVolume() < 100 && player.setVolume) player.setVolume(100);
       } catch (err) {}
       return isSilent(player);
     }
