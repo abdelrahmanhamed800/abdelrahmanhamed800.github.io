@@ -388,13 +388,13 @@
     }
     veil.appendChild(el('span', 'tt-spin'));
     var iframe = document.createElement('iframe');
-    iframe.src = 'https://www.tiktok.com/player/v1/' + id +
-      '?autoplay=1&loop=0&rel=0&music_info=0&description=0&native_context_menu=0';
+    iframe.src = ttSrc(id);
     iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
     iframe.setAttribute('allowfullscreen', '');
     iframe.setAttribute('referrerpolicy', 'origin');
     iframe.title = title || 'TikTok';
     iframe.loading = 'lazy';
+    wirePlayer(iframe);
     iframe.addEventListener('load', function () {
       setTimeout(function () { if (veil.parentNode) veil.remove(); }, 350);
     });
@@ -438,6 +438,61 @@
   var CLOSE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
     '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" ' +
     'stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+  /* ---------- the player ---------- */
+  /* TikTok's own player, embedded as an iframe. Two things decide whether it
+     has sound: force_muted=0, without which the player locks the volume and
+     ignores every command we send it, and the unMute command itself, which the
+     player answers with onMute. So we ask on ready and read the answer. */
+  var TT_ORIGIN = 'https://www.tiktok.com';
+  var TT_PARAMS = '?autoplay=1&loop=1&rel=0&music_info=0&description=0' +
+    '&native_context_menu=0&force_muted=0';
+
+  function ttSrc(id) {
+    return TT_ORIGIN + '/player/v1/' + encodeURIComponent(id) + TT_PARAMS;
+  }
+
+  function ttPost(frame, msg) {
+    try {
+      if (!frame || !frame.contentWindow) return;
+      msg['x-tiktok-player'] = true;
+      frame.contentWindow.postMessage(msg, TT_ORIGIN);
+    } catch (err) {}
+  }
+
+  function askSound(frame) {
+    ttPost(frame, { type: 'play' });
+    ttPost(frame, { type: 'unMute' });
+    ttPost(frame, { type: 'changeVolume', value: 100 });
+  }
+
+  /* Only messages the player itself sends count: right origin, right window,
+     and the marker that says it came from the embed. */
+  function wirePlayer(frame) {
+    var retried = 0;
+    function onMsg(e) {
+      if (!frame.__wired) return;
+      if (e.origin !== TT_ORIGIN) return;
+      if (e.source !== frame.contentWindow) return;
+      var d = e.data;
+      if (!d || d['x-tiktok-player'] !== true) return;
+      if (d.type === 'onPlayerReady') { askSound(frame); return; }
+      if (d.type === 'onMute' && d.value === true) {
+        if (retried < 1) { retried++; setTimeout(function () { askSound(frame); }, 400); }
+        return;
+      }
+      if (d.type === 'onPlayerError') {
+        frame.setAttribute('data-tt-error', String(d.value));
+      }
+    }
+    frame.__wired = true;
+    window.addEventListener('message', onMsg);
+    frame.__unwire = function () {
+      frame.__wired = false;
+      window.removeEventListener('message', onMsg);
+    };
+    return frame;
+  }
 
   /* Full screen is a vertical run of clips, one per screen: swipe on a phone or
      scroll the wheel on a desktop and the next clip arrives. The clip that
@@ -500,18 +555,19 @@
     var id = s.getAttribute('data-id');
     if (!id) return;
     var f = document.createElement('iframe');
-    f.src = 'https://www.tiktok.com/player/v1/' + id +
-      '?autoplay=1&loop=0&rel=0&music_info=0&description=0&native_context_menu=0';
+    f.src = ttSrc(id);
     f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('referrerpolicy', 'origin');
     f.title = '';
+    wirePlayer(f);
     s.__frame = f;
     holder.appendChild(f);
   }
 
   function stopSlide(s) {
     if (!s || !s.__frame) return;
+    if (s.__frame.__unwire) s.__frame.__unwire();
     if (s.__frame.parentNode) s.__frame.parentNode.removeChild(s.__frame);
     s.__frame = null;
   }
@@ -576,6 +632,8 @@
     collapse();
     var frame = card.querySelector('.tt-frame');
     if (frame) {
+      var dying = frame.querySelector('iframe');
+      if (dying && dying.__unwire) dying.__unwire();
       var rows = (state.view === 'feed' ? state.feed : state.items) || [];
       for (var i = 0; i < rows.length; i++) {
         if (rows[i][0] === card.__id) {
