@@ -46,7 +46,7 @@ PEOPLE = [
     ("yasser-mamdouh",     "ياسر ممدوح",        "Yasser Mamdouh",      "UC4a5m_aUZQ-PARanwoOKHAw"),
     ("mohamed-abu-rayhana","محمد أبو ريحانة",   "Mohamed Abu Rayhana", "UCqbEsHFE8hbJbIWql-hqO8A"),
     ("mohamed-elghaleez",  "محمد الغليظ",       "Mohamed Elghaleez",   "UC87hmYpPnVdgmv4bvs0V-eg"),
-    ("ibrahim-emam",       "إبراهيم إمام (الساخر الهادف)", "Ibrahim Emam", "UC6lo-OOraLw7X94V2XKNnA"),
+    ("ibrahim-emam",       "إبراهيم إمام (الساخر الهادف)", "Ibrahim Emam", "UC6lo-OOraLw7uX94V2XKNnA"),
     ("mansour-al-salmi",   "منصور السالمي",     "Mansour Al Salmi",    "UCHk_JjLaI5jBoLzkmQgVYIA"),
 ]
 
@@ -174,6 +174,50 @@ def channel_page(channel_id):
     if avatar:
         avatar = re.sub(r"=s\d+(-c-k-c0x00ffffff-no-rj)?$", "=s320-c-k-c0x00ffffff-no-rj", avatar)
     return avatar, vids, complete
+
+
+SHORTS_PARAMS = "EgZzaG9ydHPyBgUKA5oBAA%3D%3D"
+
+
+def shorts_page(channel_id):
+    """The channel's Shorts, newest first: [(video_id, title, "", "")].
+
+    Shorts are never in the Videos tab, so without this the reels tab would miss
+    them. YouTube gives no length for a Short, and every Short is under the
+    15-minute line, so the empty duration puts it in the reels band.
+    """
+    try:
+        data = post({"context": CTX, "browseId": channel_id, "params": SHORTS_PARAMS})
+    except Exception:
+        return []
+    out, seen = [], set()
+    for _ in range(MAX_PAGES):
+        for s in walk(data, "shortsLockupViewModel"):
+            vid = ""
+            for t in walk(s, "reelWatchEndpoint"):
+                vid = t.get("videoId") or vid
+            if not vid:
+                eid = s.get("entityId") or ""
+                if eid.startswith("shorts-shelf-item-"):
+                    vid = eid[len("shorts-shelf-item-"):]
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+            title = ""
+            for m in walk(s, "overlayMetadata"):
+                for t in walk(m, "primaryText"):
+                    title = t.get("content") or title
+            out.append((vid, title, "", ""))
+        tokens = [c.get("token")
+                  for ci in walk(data, "continuationItemRenderer")
+                  for c in walk(ci, "continuationCommand") if c.get("token")]
+        if not tokens:
+            break
+        try:
+            data = post({"context": CTX, "continuation": tokens[0]})
+        except Exception:
+            break
+    return out
 
 
 def oembed_says_no(vid):
@@ -308,6 +352,10 @@ def write_person(slug, ar, en, channel_id):
         print(f"  ! {slug}: channel returned no videos; keeping what is committed")
         return False
 
+    shorts = shorts_page(channel_id)
+    have = {v[0] for v in vids}
+    vids = vids + [s for s in shorts if s[0] not in have]
+
     long_n = sum(1 for v in vids if seconds(v[2]) >= MIN_SECONDS)
 
     old = previous(slug)
@@ -341,6 +389,8 @@ def write_person(slug, ar, en, channel_id):
             # Coarse for old videos, exact enough to order the newest ones.
             ts = now - age if age is not None else 0
         rows.append([vid, title, dur, (1 if known[vid] else 0) if vid in known else None, ts])
+
+    rows.sort(key=lambda r: r[4] or 0, reverse=True)   # newest first, both tabs
 
     d = os.path.join(OUT, slug)
     os.makedirs(d, exist_ok=True)
