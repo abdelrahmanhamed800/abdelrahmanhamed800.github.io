@@ -33,7 +33,6 @@ PEOPLE = [
     ("shaarawi",           "محمد متولي الشعراوي", "Mohamed Metwalli El-Shaarawi", "UCijSEIUA72pyzSNOf_lx5ng"),
     ("abdullah-rushdy",    "عبد الله رشدي",     "Abdullah Rushdy",     "UCb5kp2EMETR2RCR1kT0c26g"),
     ("amjad-samir",        "أمجد سمير",         "Amjad Samir",         "UC_FFy2YxiElNMba-t-6VwTA"),
-    ("samir-moustafa",     "سمير مصطفى",        "Samir Moustafa",      "UCch6Y4YgssEzMa4Q5zw4xjw"),
     ("mahmoud-alhasanat",  "محمود الحسنات",     "Mahmoud Al Hasanat",  "UCTsAN8CeCY5zJ_SA8kekTXg"),
     ("waleed-ismail",      "وليد إسماعيل",      "Waleed Ismail",       "UC_UgKbgJ0eyMHkewdRvXVXA"),
     ("ahmed-elazab",       "أحمد العزب",        "Ahmed Elazab",        "UCAhQ6OE0QwGmoIKdQFwTn2w"),
