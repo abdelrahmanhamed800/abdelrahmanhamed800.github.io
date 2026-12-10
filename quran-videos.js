@@ -13,18 +13,26 @@
 
   /* slug, Arabic name, English name */
   var PEOPLE = [
-    ['islam-sobhi',       'إسلام صبحي',          'Islam Sobhi'],
-    ['ramadan-tokhy',     'رمضان الطوخي',        'Ramadan El Tokhy'],
-    ['mustafa-berzawy',   'مصطفى البرزاوي',      'Mostafa Al Berzawy'],
-    ['tawfik-abueldehab', 'توفيق أبو الدهب',     'Tawfik Abu Al Dehab'],
-    ['mustafa-hosny',     'مصطفى حسني',          'Mustafa Hosny'],
-    ['hazem-shouman',     'حازم شومان',          'Hazem Shouman'],
-    ['mohamed-hassan',    'محمد حسان',           'Mohamed Hassan'],
-    ['gaber-baghdadi',    'جابر بغدادي',         'Gaber Baghdadi'],
-    ['amr-khaled',        'عمرو خالد',           'Amr Khaled'],
-    ['alaa-hamed',        'علاء حامد',           'Alaa Hamed'],
-    ['shaarawi',          'محمد متولي الشعراوي', 'Mohamed El-Shaarawi'],
-    ['abdullah-rushdy',   'عبد الله رشدي',       'Abdullah Rushdy']
+    ['islam-sobhi',        'إسلام صبحي',          'Islam Sobhi'],
+    ['mustafa-hosny',      'مصطفى حسني',          'Mustafa Hosny'],
+    ['hazem-shouman',      'حازم شومان',          'Hazem Shouman'],
+    ['mohamed-hassan',     'محمد حسان',           'Mohamed Hassan'],
+    ['gaber-baghdadi',     'جابر بغدادي',         'Gaber Baghdadi'],
+    ['amr-khaled',         'عمرو خالد',           'Amr Khaled'],
+    ['alaa-hamed',         'علاء حامد',           'Alaa Hamed'],
+    ['shaarawi',           'محمد متولي الشعراوي', 'Mohamed El-Shaarawi'],
+    ['abdullah-rushdy',    'عبد الله رشدي',       'Abdullah Rushdy'],
+    ['amjad-samir',        'أمجد سمير',           'Amjad Samir'],
+    ['samir-moustafa',     'سمير مصطفى',          'Samir Moustafa'],
+    ['mahmoud-alhasanat',  'محمود الحسنات',       'Mahmoud Al Hasanat'],
+    ['waleed-ismail',      'وليد إسماعيل',        'Waleed Ismail'],
+    ['ahmed-elazab',       'أحمد العزب',          'Ahmed Elazab'],
+    ['amir-mounir',        'أمير منير',           'Amir Mounir'],
+    ['yasser-mamdouh',     'ياسر ممدوح',          'Yasser Mamdouh'],
+    ['mohamed-abu-rayhana','محمد أبو ريحانة',     'Mohamed Abu Rayhana'],
+    ['mohamed-elghaleez',  'محمد الغليظ',         'Mohamed Elghaleez'],
+    ['ibrahim-emam',       'إبراهيم إمام (الساخر الهادف)', 'Ibrahim Emam'],
+    ['mansour-al-salmi',   'منصور السالمي',       'Mansour Al Salmi']
   ];
 
   var BAD_KEY = 'ah-vid-bad';          /* videos that refused to play here */
