@@ -13,6 +13,8 @@
   font-size:clamp(17px,4.4vw,22px);letter-spacing:-.01em;
 }
 .vid-head span{font-size:11.5px;color:var(--muted);line-height:1.5}
+.vid-headtext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vid-head .vid-back{flex:0 0 auto;align-self:flex-start;padding:6px 11px 6px 9px;font-size:11.5px}
 
 /* ---------- the people ---------- */
 .vid-people{
@@ -123,6 +125,24 @@ html[dir="rtl"] .vid-back svg{transform:scaleX(-1)}
   padding:9px 11px 11px;font-size:12.5px;line-height:1.5;font-weight:600;color:var(--fg);
 }
 
+/* ---------- the mixed feed ---------- */
+.vid-prow{display:flex;align-items:center;gap:6px;padding:7px 8px 0;min-width:0}
+.vid-prow .av{
+  position:relative;display:block;width:26px;height:26px;flex:0 0 auto;
+  border-radius:50%;overflow:hidden;background:var(--paper);border:1px solid var(--border-2);
+}
+.vid-prow .av .ini{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--font-display);font-size:11px;color:var(--muted);
+}
+.vid-prow .av img{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:cover}
+.vid-pname{
+  font-size:11px;font-weight:700;color:var(--muted);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.vid-item:hover .vid-pname{color:var(--red)}
+.vid-countline{margin:0 0 10px}
+
 /* the player replaces the card it was opened from */
 .vid-item.is-open{cursor:default;border-color:var(--border-2);box-shadow:var(--shadow-sm)}
 .vid-item.is-open:hover{transform:none}
@@ -168,4 +188,9 @@ html[dir="rtl"] .vid-back svg{transform:scaleX(-1)}
 @media (prefers-reduced-motion:reduce){
   .vid-skel i{animation:none}
   .vid-item,.vid-person .av,.vid-more{transition:none}
+}
+
+/* the long-form rule under the section heading */
+.vid-longnote{
+  margin:-8px 0 12px;font-size:11px;color:var(--muted);line-height:1.5;
 }
