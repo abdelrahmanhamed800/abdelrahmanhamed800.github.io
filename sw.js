@@ -4,7 +4,7 @@
    Quran audio lives on other hosts and stays untouched UNLESS the visitor downloaded it
    from the Quran page: those surahs sit in their own cache (AUDIO) and are served
    cache-first with byte ranges, so they play with no connection. */
-var CACHE = 'ah-site-v17';
+var CACHE = 'ah-site-v18';
 var AUDIO = 'ah-quran-audio-v1';
 var SHELL = ['/pwa.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
@@ -164,16 +164,18 @@ self.addEventListener('fetch', function (e) {
         return;
     }
 
+    /* Scripts, styles, icons and images: the network answers first, the cache is
+       only the fallback. Serving a stored copy first is what made the owner keep
+       seeing yesterday's script after every change, so it is gone. */
     e.respondWith(
-        caches.match(req).then(function (hit) {
-            var fresh = fetch(req).then(function (res) {
-                if (res && res.ok) {
-                    var copy = res.clone();
-                    caches.open(CACHE).then(function (c) { c.put(req, copy); });
-                }
-                return res;
-            }).catch(function () { return hit; });
-            return hit || fresh;
+        within(fetch(req, { cache: 'no-store' }), NET_TIMEOUT).then(function (res) {
+            if (res && res.ok) {
+                var copy = res.clone();
+                caches.open(CACHE).then(function (c) { c.put(req, copy); });
+            }
+            return res;
+        }).catch(function () {
+            return caches.match(req).then(function (hit) { return hit || fetch(req); });
         })
     );
 });
